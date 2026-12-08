@@ -395,44 +395,41 @@ export function SettingsView(props: {
                   "border-top": `1px solid ${color.line}`,
                 }}
               >
-                <Show when={!enabled(kind)}>
-                  <Muted>Aus: Es wird kein Ton gespielt.</Muted>
-                </Show>
-                <Show
-                  when={props.project.sounds[kind].length > 0}
-                  fallback={
-                    <Show when={enabled(kind)}>
+                <div style={{ opacity: enabled(kind) ? 1 : 0.4 }}>
+                  <Show
+                    when={props.project.sounds[kind].length > 0}
+                    fallback={
                       <SoundItem name="Eingebauter Ton" muted>
                         <TextButton underline onClick={() => previewBuiltIn(kind)}>
                           Anhören
                         </TextButton>
                       </SoundItem>
-                    </Show>
-                  }
-                >
-                  <Stack gap={6}>
-                    <For each={props.project.sounds[kind]}>
-                      {(sound, index) => (
-                        <SoundItem name={sound.name}>
-                          <TextButton underline onClick={() => previewSound(sound.blob)}>
-                            Anhören
-                          </TextButton>
-                          <TextButton
-                            underline
-                            onClick={() => {
-                              stopSounds();
-                              props.setProject((s) => {
-                                s.sounds[kind].splice(index(), 1);
-                              });
-                            }}
-                          >
-                            Entfernen
-                          </TextButton>
-                        </SoundItem>
-                      )}
-                    </For>
-                  </Stack>
-                </Show>
+                    }
+                  >
+                    <Stack gap={6}>
+                      <For each={props.project.sounds[kind]}>
+                        {(sound, index) => (
+                          <SoundItem name={sound.name}>
+                            <TextButton underline onClick={() => previewSound(sound.blob)}>
+                              Anhören
+                            </TextButton>
+                            <TextButton
+                              underline
+                              onClick={() => {
+                                stopSounds();
+                                props.setProject((s) => {
+                                  s.sounds[kind].splice(index(), 1);
+                                });
+                              }}
+                            >
+                              Entfernen
+                            </TextButton>
+                          </SoundItem>
+                        )}
+                      </For>
+                    </Stack>
+                  </Show>
+                </div>
               </Panel>
             )}
           </For>
