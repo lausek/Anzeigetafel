@@ -120,15 +120,16 @@ export function Board(props: { state: GameState; now: number }) {
           </Show>
         </div>
 
-        <Show when={props.state.next}>
-          {(next) => (
-            <div
-              style={{ "margin-top": "2cqmin", "font-size": "2.8cqmin", color: palette().muted }}
-            >
-              Nächstes Spiel: {next().home} vs. {next().away}
-            </div>
-          )}
-        </Show>
+        {/* Keeps its line without a next match, so the board does not jump after the last one. */}
+        <div style={{ "margin-top": "2cqmin", "font-size": "2.8cqmin", color: palette().muted }}>
+          <Show when={props.state.next} fallback={" "}>
+            {(next) => (
+              <>
+                Nächstes Spiel: {next().home} vs. {next().away}
+              </>
+            )}
+          </Show>
+        </div>
       </div>
     </div>
   );
