@@ -28,13 +28,13 @@ const APIS: BrowserApi[] = [
   },
   {
     name: "Blob-URLs",
-    purpose: "spielt die Töne des Projekts und exportiert es",
+    purpose: "spielt die Töne des Projekts und speichert es als Datei",
     required: true,
     isAvailable: () => typeof URL.createObjectURL === "function",
   },
   {
     name: "showSaveFilePicker",
-    purpose: "fragt beim Export, wo das Projekt hin soll",
+    purpose: "fragt beim Speichern, wo das Projekt hin soll",
     required: false,
     isAvailable: () => "showSaveFilePicker" in window,
   },

@@ -1,5 +1,15 @@
-import { createSignal, For, Show, snapshot, type Store, type StoreSetter } from "solid-js";
+import {
+  createSignal,
+  For,
+  onCleanup,
+  Show,
+  snapshot,
+  type Store,
+  type StoreSetter,
+} from "solid-js";
+import { alertDialog, confirmDialog, confirmReplace, importErrorMessage } from "./Dialog";
 import type { Game } from "./game";
+import { AnzeigetafelTile, demoState } from "./AnzeigetafelTile";
 import { parsePlan } from "./plan";
 import {
   decodeText,
@@ -12,6 +22,7 @@ import {
   type Project,
   type SoundKind,
 } from "./project";
+import { pickFiles, saveFile } from "./files";
 import { playEndingSoon, playGameOver, playGoal, previewSound, stopSounds } from "./sounds";
 
 const SOUND_LABEL: Record<SoundKind, string> = {
@@ -27,20 +38,20 @@ const PLAY_BUILT_IN: Record<SoundKind, () => void> = {
   over: playGameOver,
 };
 
-const REPLACE_WARNING =
-  "Das aktuelle Projekt wird ersetzt. Exportiere es vorher, wenn du es behalten willst.";
-
-type Message = { kind: "info" | "error"; text: string };
+/** How long the save button shows its check mark after the project was saved. */
+const SAVED_MARK_MS = 3000;
 
 /** Everything that is set up before the tournament: project, plan, sounds, clock and look. */
 export function SettingsView(props: {
   project: Store<Project>;
   setProject: StoreSetter<Project>;
-  /** Replaces the whole project, e.g. after an import. */
+  /** Replaces the whole project, e.g. after loading one. */
   onReplace: (project: Project) => void;
   game: Game;
 }) {
-  const [message, setMessage] = createSignal<Message | null>(null);
+  const [saved, setSaved] = createSignal(false);
+  let savedTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(savedTimer));
 
   /** Whether the match is on the board with its clock started. */
   const isOnClock = (index: number) => {
@@ -48,41 +59,37 @@ export function SettingsView(props: {
     return index === props.project.current && (phase === "running" || phase === "paused");
   };
 
-  const replace = (project: Project, text: string) => {
-    props.onReplace(project);
-    setMessage({ kind: "info", text });
+  const createNew = async () => {
+    if (!(await confirmReplace())) return;
+    props.onReplace(emptyProject());
   };
 
-  const createNew = () => {
-    if (!confirm(REPLACE_WARNING)) return;
-    replace(emptyProject(), "Neues Projekt angelegt.");
-  };
-
-  const importZip = async () => {
+  const load = async () => {
     const [file] = await pickFiles(".zip,application/zip");
-    if (!file || !confirm(REPLACE_WARNING)) return;
+    if (!file || !(await confirmReplace())) return;
     try {
-      replace(await importProject(file), `Projekt „${file.name}“ importiert.`);
+      props.onReplace(await importProject(file));
     } catch (error) {
-      if (error instanceof ProjectFormatError) {
-        setMessage({ kind: "error", text: error.message });
-        return;
-      }
-      console.error(error);
-      setMessage({ kind: "error", text: "Das Projekt ließ sich nicht lesen." });
+      if (!(error instanceof ProjectFormatError)) console.error(error);
+      await alertDialog({ title: "Projekt nicht geladen", message: importErrorMessage(error) });
     }
   };
 
-  const exportZip = async () => {
+  const save = async () => {
     try {
       const zip = await exportProject(snapshot(props.project));
-      if (await saveFile(zip, fileName(props.project.name, "zip"))) {
-        setMessage({ kind: "info", text: "Projekt exportiert." });
-      }
+      if (!(await saveFile(zip, fileName(props.project.name, "zip")))) return;
     } catch (error) {
       console.error(error);
-      setMessage({ kind: "error", text: "Das Projekt ließ sich nicht exportieren." });
+      await alertDialog({
+        title: "Projekt nicht gespeichert",
+        message: "Das Projekt ließ sich nicht als Datei speichern.",
+      });
+      return;
     }
+    setSaved(true);
+    clearTimeout(savedTimer);
+    savedTimer = setTimeout(() => setSaved(false), SAVED_MARK_MS);
   };
 
   const importCsv = async () => {
@@ -90,17 +97,27 @@ export function SettingsView(props: {
     if (!file) return;
     const plan = parsePlan(decodeText(new Uint8Array(await file.arrayBuffer())));
     if (plan.length === 0) {
-      setMessage({ kind: "error", text: "In der Datei steht kein Spiel im Format Team1;Team2." });
+      await alertDialog({
+        title: "Kein Spielplan gefunden",
+        message: "In der Datei steht kein Spiel im Format Team1;Team2.",
+      });
       return;
     }
-    if (props.project.plan.length > 0 && !confirm("Der Spielplan wird ersetzt. Fortfahren?")) {
+    if (
+      props.project.plan.length > 0 &&
+      !(await confirmDialog({
+        title: "Spielplan ersetzen?",
+        message: `Die ${props.project.plan.length} Spiele im Projekt werden durch die ${plan.length} aus der Datei ersetzt.`,
+        confirmLabel: "Ersetzen",
+        danger: true,
+      }))
+    ) {
       return;
     }
     props.setProject((s) => {
       s.plan = plan;
     });
     props.game.loadMatch(0);
-    setMessage({ kind: "info", text: `${plan.length} Spiele aus „${file.name}“ eingelesen.` });
   };
 
   const addSounds = async (kind: SoundKind) => {
@@ -198,31 +215,34 @@ export function SettingsView(props: {
             />
           </label>
           <div class="button-row">
-            <button class="btn" onClick={exportZip}>
-              Exportieren
+            <button class="btn" onClick={save}>
+              Speichern
+              <Show when={saved()}>
+                <span class="btn__mark" aria-label="gespeichert">
+                  ✓
+                </span>
+              </Show>
             </button>
-            <button class="btn btn--ghost" onClick={importZip}>
-              Importieren
+            <button class="btn btn--ghost" onClick={load}>
+              Laden
             </button>
             <button class="btn btn--ghost" onClick={createNew}>
               Neu
             </button>
           </div>
-          <Show when={message()}>
-            {(current) => (
-              <p class={["message", { "message--error": current().kind === "error" }]}>
-                {current().text}
-              </p>
-            )}
-          </Show>
           <p class="muted">
-            Das Projekt wird im Browser gespeichert. Als Zip exportiert, nimmst du es auf einen
-            anderen Rechner mit.
+            Änderungen bleiben im Browser erhalten. Mit „Speichern“ legst du das Projekt als
+            Zip-Datei ab und nimmst es auf einen anderen Rechner mit.
           </p>
         </section>
 
         <ClockSettings game={props.game} />
-        <LookSettings game={props.game} />
+        <AnzeigetafelTile
+          game={props.game}
+          state={demoState(props.game.state().look, props.game.clock().durationMs)}
+          now={0}
+          status="Vorschau mit Demo-Spiel"
+        />
 
         <section class="panel">
           <h2 class="panel__title">Töne</h2>
@@ -324,110 +344,4 @@ function atLeast(min: number, input: HTMLInputElement): number {
   const value = Number.isNaN(input.valueAsNumber) ? min : Math.max(min, input.valueAsNumber);
   input.valueAsNumber = value;
   return value;
-}
-
-/** How the Anzeigetafel looks. Also on the Live page, to adjust it during the tournament. */
-export function LookSettings(props: { game: Game }) {
-  const look = () => props.game.state().look;
-  return (
-    <section class="panel settings">
-      <h2 class="panel__title">Darstellung der Anzeigetafel</h2>
-
-      <div class="field">
-        Farben
-        <div class="segmented">
-          <button
-            class={{ active: look().theme === "dark" }}
-            onClick={() => props.game.setLook({ theme: "dark" })}
-          >
-            Weiß auf Schwarz
-          </button>
-          <button
-            class={{ active: look().theme === "light" }}
-            onClick={() => props.game.setLook({ theme: "light" })}
-          >
-            Schwarz auf Weiß
-          </button>
-        </div>
-      </div>
-
-      <label class="field">
-        Größe Teams und Tore
-        <input
-          type="range"
-          min="0.6"
-          max="1.4"
-          step="0.05"
-          value={look().teamScale}
-          onInput={(e) => props.game.setLook({ teamScale: e.currentTarget.valueAsNumber })}
-        />
-      </label>
-      <label class="field">
-        Größe Uhr
-        <input
-          type="range"
-          min="0.6"
-          max="1.4"
-          step="0.05"
-          value={look().clockScale}
-          onInput={(e) => props.game.setLook({ clockScale: e.currentTarget.valueAsNumber })}
-        />
-      </label>
-    </section>
-  );
-}
-
-/** Opens the file dialog. Resolves with no files when it is cancelled. */
-function pickFiles(accept: string, multiple = false): Promise<File[]> {
-  return new Promise((resolve) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = accept;
-    input.multiple = multiple;
-    input.hidden = true;
-    const done = (files: File[]) => {
-      input.remove();
-      resolve(files);
-    };
-    input.addEventListener("change", () => done([...(input.files ?? [])]));
-    input.addEventListener("cancel", () => done([]));
-    // Some browsers only open the dialog for an input that is part of the page.
-    document.body.append(input);
-    input.click();
-  });
-}
-
-type SaveFilePicker = (options: {
-  suggestedName: string;
-  types: { description: string; accept: Record<string, string[]> }[];
-}) => Promise<FileSystemFileHandle>;
-
-/**
- * Saves with the browser's save dialog where there is one (Chromium), otherwise as a
- * normal download. Resolves to false when the user cancels the dialog.
- */
-async function saveFile(blob: Blob, name: string): Promise<boolean> {
-  const showSaveFilePicker = (window as { showSaveFilePicker?: SaveFilePicker }).showSaveFilePicker;
-  if (showSaveFilePicker) {
-    try {
-      const handle = await showSaveFilePicker({
-        suggestedName: name,
-        types: [{ description: "Projekt", accept: { "application/zip": [".zip"] } }],
-      });
-      const writable = await handle.createWritable();
-      await writable.write(blob);
-      await writable.close();
-      return true;
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return false;
-      throw error;
-    }
-  }
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  return true;
 }

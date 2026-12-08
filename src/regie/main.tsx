@@ -10,13 +10,21 @@ import {
   snapshot,
 } from "solid-js";
 import { render } from "@solidjs/web";
-import { Board } from "../shared/Board";
 import { createNow } from "../shared/now";
 import { formatClock, isEndingSoon, remainingMs, type Phase } from "../shared/state";
 import { createBroadcastChannelTransport } from "../shared/transport";
 import { createGame, type Game, type PlannedMatch, type Side } from "./game";
-import { demoProject, emptyProject, type Project } from "./project";
-import { LookSettings, SettingsView } from "./SettingsView";
+import { AnzeigetafelTile } from "./AnzeigetafelTile";
+import { alertDialog, confirmDialog, confirmReplace, importErrorMessage } from "./Dialog";
+import { pickFiles } from "./files";
+import {
+  demoProject,
+  emptyProject,
+  importProject,
+  ProjectFormatError,
+  type Project,
+} from "./project";
+import { SettingsView } from "./SettingsView";
 import { setSoundLibrary } from "./sounds";
 import { loadSession, saveSession, type Session } from "./storage";
 import { StorageError } from "./StorageError";
@@ -25,9 +33,6 @@ import "./regie.css";
 
 /** An Anzeigetafel counts as connected if it announced itself this recently. */
 const ANZEIGETAFEL_TIMEOUT_MS = 5000;
-
-const DEMO_WARNING =
-  "Die Demo ersetzt das aktuelle Projekt. Exportiere es vorher, wenn du es behalten willst.";
 
 const PHASE_LABEL: Record<Phase, string> = {
   ready: "Bereit",
@@ -86,6 +91,8 @@ function Regie(props: { saved: Session | null }) {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.code !== "Space" || view() !== "live") return;
       if (event.target instanceof HTMLInputElement) return;
+      // An open dialog is modal: Space belongs to its buttons, not the clock behind it.
+      if (event.target instanceof Element && event.target.closest("dialog")) return;
       event.preventDefault();
       game.toggle();
     };
@@ -106,11 +113,22 @@ function Regie(props: { saved: Session | null }) {
     );
   };
 
-  const selectMatch = (index: number) => {
-    if (game.clock().phase === "running" && !confirm("Das Spiel läuft noch. Trotzdem wechseln?"))
+  const selectMatch = async (index: number) => {
+    if (
+      game.clock().phase === "running" &&
+      !(await confirmDialog({
+        title: "Das Spiel läuft noch",
+        message: "Trotzdem zu einem anderen Spiel wechseln?",
+        confirmLabel: "Wechseln",
+      }))
+    ) {
       return;
+    }
     game.loadMatch(index);
   };
+
+  /** Whether the current project may be replaced: it is empty, or the user agrees. */
+  const mayReplace = async () => project.plan.length === 0 || (await confirmReplace());
 
   const replaceProject = (next: Project) => {
     setProject((s) => {
@@ -152,7 +170,7 @@ function Regie(props: { saved: Session | null }) {
         <Show when={saveFailed()}>
           <p class="warning" role="alert">
             Das Projekt ließ sich nicht im Browser speichern und ginge beim Neuladen verloren.
-            Exportiere es unter „Einstellungen“.
+            Speichere es unter „Einstellungen“ als Datei.
           </p>
         </Show>
       </header>
@@ -165,9 +183,28 @@ function Regie(props: { saved: Session | null }) {
           hasPlan={project.plan.length > 0}
           now={now()}
           onContinue={() => setView("live")}
-          onSettings={() => setView("settings")}
-          onDemo={() => {
-            if (project.plan.length > 0 && !confirm(DEMO_WARNING)) return;
+          onCreate={async () => {
+            if (!(await mayReplace())) return;
+            replaceProject(emptyProject());
+            setView("settings");
+          }}
+          onLoad={async () => {
+            const [file] = await pickFiles(".zip,application/zip");
+            if (!file || !(await mayReplace())) return;
+            try {
+              replaceProject(await importProject(file));
+            } catch (error) {
+              if (!(error instanceof ProjectFormatError)) console.error(error);
+              await alertDialog({
+                title: "Projekt nicht geladen",
+                message: importErrorMessage(error),
+              });
+              return;
+            }
+            setView("live");
+          }}
+          onDemo={async () => {
+            if (!(await mayReplace())) return;
             replaceProject(demoProject());
             setView("live");
           }}
@@ -193,25 +230,19 @@ function Regie(props: { saved: Session | null }) {
             />
           </div>
           <aside class="live__side">
-            <section class="panel">
-              <div class="panel__head">
-                <h2 class="panel__title">Anzeigetafel</h2>
-                <span class="muted">
-                  {anzeigetafelConnected() ? "Verbunden" : "Nicht geöffnet"}
-                </span>
-              </div>
-              <div class="preview">
-                <Board state={game.state()} now={now()} />
-                <Show when={!anzeigetafelConnected()}>
-                  <div class="preview__overlay">
-                    <button class="btn" onClick={openAnzeigetafel}>
-                      Anzeigetafel öffnen
-                    </button>
-                  </div>
-                </Show>
-              </div>
-            </section>
-            <LookSettings game={game} />
+            <AnzeigetafelTile
+              game={game}
+              state={game.state()}
+              now={now()}
+              status={anzeigetafelConnected() ? "Verbunden" : "Nicht geöffnet"}
+              overlay={
+                anzeigetafelConnected() ? undefined : (
+                  <button class="btn" onClick={openAnzeigetafel}>
+                    Anzeigetafel öffnen
+                  </button>
+                )
+              }
+            />
           </aside>
         </div>
       </Show>
@@ -220,8 +251,8 @@ function Regie(props: { saved: Session | null }) {
 }
 
 /**
- * The first page after opening the Regie. After a reload or a crash, it leads straight back
- * to the match that was running.
+ * The first page after opening the Regie: start a new project, load an exported one or try
+ * the demo. After a reload or a crash, it leads straight back to the match that was running.
  */
 function StartView(props: {
   game: Game;
@@ -231,53 +262,63 @@ function StartView(props: {
   hasPlan: boolean;
   now: number;
   onContinue: () => void;
-  onSettings: () => void;
+  onCreate: () => void;
+  onLoad: () => void;
   onDemo: () => void;
 }) {
   const state = () => props.game.state();
   const left = () => formatClock(remainingMs(state().clock, props.now));
   return (
-    <section class="panel start">
-      <Show
-        when={props.hasPlan}
-        fallback={
-          <>
-            <h2 class="start__title">Anzeigetafel</h2>
-            <p class="muted">
-              Lege ein Projekt mit Spielplan und Tönen an, importiere ein exportiertes Projekt oder
-              probiere die Demo aus.
-            </p>
-            <button class="btn btn--big btn--start" onClick={() => props.onSettings()}>
-              Projekt einrichten
-            </button>
-            <button class="btn btn--ghost" onClick={() => props.onDemo()}>
-              Demo ausprobieren
-            </button>
-          </>
-        }
-      >
-        <h2 class="start__title">{props.projectName}</h2>
-        <p class="muted">
-          Spiel {props.game.current() + 1}: {state().home.name} vs. {state().away.name}
-        </p>
-        <ul class="start__status">
-          <li>
-            {state().home.goals} : {state().away.goals}
-          </li>
-          <li>{PHASE_LABEL[state().clock.phase]}</li>
-          <li>noch {left()}</li>
-        </ul>
-        <button class="btn btn--big btn--start" onClick={() => props.onContinue()}>
-          {props.resumed ? "Fortsetzen" : "Loslegen"}
-        </button>
-        <button class="btn btn--ghost" onClick={() => props.onSettings()}>
-          Projekt einrichten
-        </button>
-        <button class="btn btn--ghost" onClick={() => props.onDemo()}>
-          Demo ausprobieren
-        </button>
+    <div class="start">
+      <Show when={props.hasPlan}>
+        <section class="panel start__section">
+          <h2 class="start__title">{props.projectName}</h2>
+          <p class="muted">
+            Spiel {props.game.current() + 1}: {state().home.name} vs. {state().away.name}
+          </p>
+          <ul class="start__status">
+            <li>
+              {state().home.goals} : {state().away.goals}
+            </li>
+            <li>{PHASE_LABEL[state().clock.phase]}</li>
+            <li>noch {left()}</li>
+          </ul>
+          <button class="btn btn--big btn--start" onClick={() => props.onContinue()}>
+            {props.resumed ? "Fortsetzen" : "Loslegen"}
+          </button>
+        </section>
       </Show>
-    </section>
+
+      <section class="panel start__section">
+        <h2 class="start__title">{props.hasPlan ? "Anderes Projekt" : "Anzeigetafel"}</h2>
+        <p class="muted">
+          Ein Projekt enthält den Spielplan und die Töne eines Turniers. Lege ein neues an oder lade
+          ein gespeichertes Projekt (Zip-Datei).
+        </p>
+        <div class="start__actions">
+          <button
+            class={["btn btn--big", { "btn--start": !props.hasPlan }]}
+            onClick={() => props.onCreate()}
+          >
+            Neues Projekt
+          </button>
+          <button class="btn btn--big" onClick={() => props.onLoad()}>
+            Projekt laden
+          </button>
+        </div>
+      </section>
+
+      <section class="panel start__section">
+        <h2 class="panel__title">Ausprobieren</h2>
+        <p class="muted">
+          Die Demo bringt einen fertigen Spielplan mit. So lernst du Regie und Anzeigetafel kennen,
+          bevor du dein eigenes Turnier einrichtest.
+        </p>
+        <button class="btn btn--ghost start__demo" onClick={() => props.onDemo()}>
+          Demo starten
+        </button>
+      </section>
+    </div>
   );
 }
 
@@ -312,10 +353,13 @@ function LiveMatch(props: { game: Game; now: number }) {
         <button
           class="btn btn--ghost btn--small clock__reset"
           disabled={clock().phase === "ready"}
-          onClick={() => {
-            if (confirm("Die Uhr auf die volle Spielzeit zurücksetzen? Die Tore bleiben stehen.")) {
-              props.game.resetClock();
-            }
+          onClick={async () => {
+            const confirmed = await confirmDialog({
+              title: "Uhr zurücksetzen?",
+              message: "Die Uhr springt auf die volle Spielzeit zurück. Die Tore bleiben stehen.",
+              confirmLabel: "Zurücksetzen",
+            });
+            if (confirmed) props.game.resetClock();
           }}
         >
           Uhr zurücksetzen
