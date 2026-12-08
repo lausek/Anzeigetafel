@@ -153,6 +153,7 @@ function Regie(props: { saved: Session | null }) {
       s.sounds = next.sounds;
       s.current = next.current;
       s.groups = next.groups;
+      s.disabledSounds = next.disabledSounds;
       // Settings change leaf by leaf, so only what actually differs re-renders.
       Object.assign(s.timing, next.timing);
       Object.assign(s.look, next.look);

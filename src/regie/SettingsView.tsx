@@ -20,6 +20,7 @@ import {
   Row,
   Select,
   Stack,
+  Switch,
   TextButton,
   TextInput,
 } from "../ui";
@@ -41,19 +42,13 @@ import {
   type SoundKind,
 } from "./project";
 import { pickFiles, saveFile } from "./files";
-import { playEndingSoon, playGameOver, playGoal, previewSound, stopSounds } from "./sounds";
+import { previewBuiltIn, previewSound, stopKind, stopSounds } from "./sounds";
 
 const SOUND_LABEL: Record<SoundKind, string> = {
+  kickoff: "Anpfiff",
   goal: "Tor",
   ending: "Spiel endet bald",
   over: "Spielende",
-};
-
-/** With no sounds of a kind in the project, these play the built-in one. */
-const PLAY_BUILT_IN: Record<SoundKind, () => void> = {
-  goal: playGoal,
-  ending: playEndingSoon,
-  over: playGameOver,
 };
 
 /** Names for new groups, in the order they are added. */
@@ -178,6 +173,8 @@ export function SettingsView(props: {
       for (const match of s.plan) if (match.group === name) delete match.group;
     });
   };
+
+  const enabled = (kind: SoundKind) => !props.project.disabledSounds.includes(kind);
 
   const addSounds = async (kind: SoundKind) => {
     const files = await pickFiles("audio/*", true);
@@ -373,9 +370,23 @@ export function SettingsView(props: {
                 sub
                 title={SOUND_LABEL[kind]}
                 actions={
-                  <Button variant="ghost" onClick={() => addSounds(kind)}>
-                    Töne hinzufügen
-                  </Button>
+                  <Row gap={14}>
+                    <Switch
+                      label="An"
+                      checked={enabled(kind)}
+                      onChange={(on) => {
+                        if (!on) stopKind(kind);
+                        props.setProject((s) => setEnabled(s, kind, on));
+                      }}
+                    />
+                    <Button
+                      variant="ghost"
+                      disabled={!enabled(kind)}
+                      onClick={() => addSounds(kind)}
+                    >
+                      Töne hinzufügen
+                    </Button>
+                  </Row>
                 }
                 gap={8}
                 style={{
@@ -384,39 +395,41 @@ export function SettingsView(props: {
                   "border-top": `1px solid ${color.line}`,
                 }}
               >
-                <Show
-                  when={props.project.sounds[kind].length > 0}
-                  fallback={
-                    <SoundItem name="Eingebauter Ton" muted>
-                      <TextButton underline onClick={() => PLAY_BUILT_IN[kind]()}>
-                        Anhören
-                      </TextButton>
-                    </SoundItem>
-                  }
-                >
-                  <Stack gap={6}>
-                    <For each={props.project.sounds[kind]}>
-                      {(sound, index) => (
-                        <SoundItem name={sound.name}>
-                          <TextButton underline onClick={() => previewSound(sound.blob)}>
-                            Anhören
-                          </TextButton>
-                          <TextButton
-                            underline
-                            onClick={() => {
-                              stopSounds();
-                              props.setProject((s) => {
-                                s.sounds[kind].splice(index(), 1);
-                              });
-                            }}
-                          >
-                            Entfernen
-                          </TextButton>
-                        </SoundItem>
-                      )}
-                    </For>
-                  </Stack>
-                </Show>
+                <div style={{ opacity: enabled(kind) ? 1 : 0.4 }}>
+                  <Show
+                    when={props.project.sounds[kind].length > 0}
+                    fallback={
+                      <SoundItem name="Eingebauter Ton" muted>
+                        <TextButton underline onClick={() => previewBuiltIn(kind)}>
+                          Anhören
+                        </TextButton>
+                      </SoundItem>
+                    }
+                  >
+                    <Stack gap={6}>
+                      <For each={props.project.sounds[kind]}>
+                        {(sound, index) => (
+                          <SoundItem name={sound.name}>
+                            <TextButton underline onClick={() => previewSound(sound.blob)}>
+                              Anhören
+                            </TextButton>
+                            <TextButton
+                              underline
+                              onClick={() => {
+                                stopSounds();
+                                props.setProject((s) => {
+                                  s.sounds[kind].splice(index(), 1);
+                                });
+                              }}
+                            >
+                              Entfernen
+                            </TextButton>
+                          </SoundItem>
+                        )}
+                      </For>
+                    </Stack>
+                  </Show>
+                </div>
               </Panel>
             )}
           </For>
@@ -424,6 +437,13 @@ export function SettingsView(props: {
       </Stack>
     </Columns>
   );
+}
+
+/** Turns a kind of sound on or off. */
+function setEnabled(project: Project, kind: SoundKind, enabled: boolean) {
+  const index = project.disabledSounds.indexOf(kind);
+  if (!enabled && index === -1) project.disabledSounds.push(kind);
+  if (enabled && index !== -1) project.disabledSounds.splice(index, 1);
 }
 
 /** One sound: its file name, cut short if needed, and what can be done with it. */

@@ -3,9 +3,9 @@ import type { Look } from "../shared/state";
 import type { PlannedMatch } from "./game";
 import { DEMO_PLAN, formatPlan, parsePlan, withPlanGroups } from "./plan";
 
-export type SoundKind = "goal" | "ending" | "over";
+export type SoundKind = "kickoff" | "goal" | "ending" | "over";
 
-export const SOUND_KINDS: SoundKind[] = ["goal", "ending", "over"];
+export const SOUND_KINDS: SoundKind[] = ["kickoff", "goal", "ending", "over"];
 
 export interface SoundFile {
   name: string;
@@ -18,12 +18,13 @@ export interface SoundFile {
  *
  *     manifest.json         `{ "version": 1 }`, the file format's version (see `PROJECT_VERSION`)
  *     plan.csv              one match per line, `Team1;Team2`, optionally `;Gruppe` (see `parsePlan`)
- *     settings.json         current match, groups, times and look (optional, see `Settings`)
+ *     settings.json         current match, groups, disabled sounds, times and look (optional, see `Settings`)
+ *     sounds/kickoff/*      one is picked at random when a match kicks off
  *     sounds/goal/*         one is picked at random when a goal is scored
  *     sounds/ending/*       one is picked at random when the match is ending soon
  *     sounds/over/*         one is picked at random when the match is over
  *
- * An empty sound folder means: use the built-in sound.
+ * An empty sound folder means: use the built-in sound. A kind in `disabledSounds` plays nothing.
  */
 export interface Project extends Settings {
   name: string;
@@ -39,6 +40,8 @@ export interface Settings {
    * groups, which is the default: then nothing about groups shows up.
    */
   groups: string[];
+  /** Kinds that play no sound at all, neither their own files nor the built-in one. */
+  disabledSounds: SoundKind[];
   timing: Timing;
   look: Look;
 }
@@ -55,9 +58,10 @@ export function emptyProject(name = "Neues Projekt"): Project {
   return {
     name,
     plan: [],
-    sounds: { goal: [], ending: [], over: [] },
+    sounds: { kickoff: [], goal: [], ending: [], over: [] },
     current: 0,
     groups: [],
+    disabledSounds: [],
     timing: { durationMs: 10 * MINUTE, endingSoonMs: MINUTE },
     look: { theme: "dark", teamScale: 1, clockScale: 1 },
   };
@@ -86,8 +90,8 @@ interface Manifest {
 }
 
 export async function exportProject(project: Project): Promise<Blob> {
-  const { current, groups, timing, look } = project;
-  const settings: Settings = { current, groups, timing, look };
+  const { current, groups, disabledSounds, timing, look } = project;
+  const settings: Settings = { current, groups, disabledSounds, timing, look };
   const manifest: Manifest = { version: PROJECT_VERSION };
   const files: Zippable = {
     "manifest.json": strToU8(JSON.stringify(manifest, null, 2)),
@@ -140,7 +144,7 @@ export async function importProject(file: File): Promise<Project> {
   }
   project.groups = withPlanGroups(project.groups, project.plan);
   for (const path of paths) {
-    const match = /(?:^|\/)sounds\/(goal|ending|over)\/([^/]+)$/i.exec(path);
+    const match = /(?:^|\/)sounds\/(kickoff|goal|ending|over)\/([^/]+)$/i.exec(path);
     if (!match) continue;
     const kind = match[1]!.toLowerCase() as SoundKind;
     const name = match[2]!;
@@ -180,13 +184,25 @@ function parseSettings(text: string, planLength: number): Settings {
   } catch {
     throw invalid;
   }
-  // Files from before groups have none.
-  const { current, groups = [], timing, look }: Partial<Settings> = settings ?? {};
+  // Files from before groups or disabled sounds have none.
+  const {
+    current,
+    groups = [],
+    disabledSounds = [],
+    timing,
+    look,
+  }: Partial<Settings> = settings ?? {};
   if (!isNumber(current, 0) || !Number.isInteger(current) || current > planLength) throw invalid;
   // A semicolon or line break would corrupt the group column of plan.csv.
   if (
     !Array.isArray(groups) ||
     !groups.every((g) => typeof g === "string" && g.trim() && !/[;\r\n]/.test(g))
+  ) {
+    throw invalid;
+  }
+  if (
+    !Array.isArray(disabledSounds) ||
+    !disabledSounds.every((kind) => SOUND_KINDS.includes(kind))
   ) {
     throw invalid;
   }
@@ -204,6 +220,7 @@ function parseSettings(text: string, planLength: number): Settings {
   return {
     current,
     groups: groups.map((g) => g.trim()),
+    disabledSounds: [...new Set(disabledSounds)],
     timing: { durationMs: timing.durationMs, endingSoonMs: timing.endingSoonMs },
     look: { theme: look.theme, teamScale: look.teamScale, clockScale: look.clockScale },
   };
