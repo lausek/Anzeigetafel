@@ -155,6 +155,7 @@ function Regie(props: { saved: Session | null }) {
       s.crests = next.crests;
       s.current = next.current;
       s.groups = next.groups;
+      s.teams = next.teams;
       s.disabledSounds = next.disabledSounds;
       // Settings change leaf by leaf, so only what actually differs re-renders.
       Object.assign(s.timing, next.timing);
@@ -169,8 +170,17 @@ function Regie(props: { saved: Session | null }) {
         <>
           {/* The start page stands on its own: its tile carries the name. */}
           <Show when={view() !== "start"}>
-            <Heading as="h1" size="medium">
-              Regie
+            <Heading
+              as="h1"
+              size="medium"
+              style={{ display: "flex", "align-items": "center", gap: "10px" }}
+            >
+              <img
+                src={`${import.meta.env.BASE_URL}favicon.svg`}
+                alt=""
+                style={{ width: "28px", height: "28px" }}
+              />
+              Anzeigetafel
             </Heading>
             <div style={{ color: color.muted }}>{project.name}</div>
             <nav style={{ display: "flex", gap: "4px", "margin-left": "12px" }}>
@@ -190,6 +200,7 @@ function Regie(props: { saved: Session | null }) {
           </Show>
         </>
       }
+      footer={<Copyright />}
     >
       <Show when={view() === "start"}>
         <StartView
@@ -263,6 +274,31 @@ function Regie(props: { saved: Session | null }) {
         </Columns>
       </Show>
     </Page>
+  );
+}
+
+/** The year the Anzeigetafel was first released, where the copyright starts. */
+const FIRST_YEAR = 2026;
+
+function Copyright() {
+  const year = new Date().getFullYear();
+  return (
+    <>
+      © {year > FIRST_YEAR ? `${FIRST_YEAR}-${year}` : FIRST_YEAR} by{" "}
+      <a
+        href="https://lausek.eu"
+        target="_blank"
+        rel="noopener"
+        style={{
+          color: "inherit",
+          "text-decoration": "underline",
+          "text-decoration-color": color.line,
+          "text-underline-offset": "3px",
+        }}
+      >
+        lausek
+      </a>
+    </>
   );
 }
 
@@ -669,7 +705,7 @@ function StandingsTables(props: { plan: PlannedMatch[]; groups: string[] }) {
       when={tables().some((table) => table.standings.length > 0)}
       fallback={
         <Muted style={{ padding: "0 16px 16px" }}>
-          Noch keine Teams. Trage sie unter „Einstellungen“ in den Spielplan ein.
+          Noch keine Teams. Lege sie unter „Einstellungen“ an.
         </Muted>
       }
     >

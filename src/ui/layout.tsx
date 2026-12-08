@@ -163,14 +163,14 @@ export function Warning(props: Box & { framed?: boolean }) {
   );
 }
 
-/** The whole page: a `header` row on top and the content filling the rest. */
-export function Page(props: Box & { header?: JSX.Element }) {
+/** The whole page: a `header` row on top, the content filling the rest and a `footer` below. */
+export function Page(props: Box & { header?: JSX.Element; footer?: JSX.Element }) {
   return (
     <div
       style={{
         height: "100%",
         display: "grid",
-        "grid-template-rows": "auto minmax(0, 1fr)",
+        "grid-template-rows": "auto minmax(0, 1fr) auto",
         gap: "16px",
         padding: "16px",
         background: color.bg,
@@ -182,6 +182,9 @@ export function Page(props: Box & { header?: JSX.Element }) {
         {props.header}
       </header>
       {props.children}
+      <footer style={{ color: color.muted, "font-size": "13px", "text-align": "center" }}>
+        {props.footer}
+      </footer>
     </div>
   );
 }

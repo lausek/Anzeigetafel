@@ -16,21 +16,17 @@ import {
   Field,
   Muted,
   Panel,
-  radius,
   Row,
-  Select,
   Stack,
   Switch,
   TextButton,
   TextInput,
 } from "../ui";
-import { alertDialog, confirmDialog, confirmReplace, importErrorMessage } from "./Dialog";
+import { alertDialog, confirmReplace, importErrorMessage } from "./Dialog";
 import type { Game } from "./game";
 import { AnzeigetafelTile, demoState } from "./AnzeigetafelTile";
-import { parsePlan, withPlanGroups } from "./plan";
-import { parseTimeOfDay, plannedStarts } from "./schedule";
+import { parseTimeOfDay } from "./schedule";
 import {
-  decodeText,
   emptyProject,
   exportProject,
   fileName,
@@ -42,7 +38,8 @@ import {
   type Project,
   type SoundKind,
 } from "./project";
-import { CrestsPanel } from "./CrestsPanel";
+import { PlanPanel } from "./PlanPanel";
+import { TeamsPanel } from "./TeamsPanel";
 import { pickFiles, saveFile } from "./files";
 import { previewBuiltIn, previewSound, stopKind, stopSounds } from "./sounds";
 
@@ -53,13 +50,10 @@ const SOUND_LABEL: Record<SoundKind, string> = {
   over: "Spielende",
 };
 
-/** Names for new groups, in the order they are added. */
-const GROUP_NAMES = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
-
 /** How long the save button shows its check mark after the project was saved. */
 const SAVED_MARK_MS = 3000;
 
-/** Everything that is set up before the tournament: project, plan, clock, look, sounds and crests. */
+/** Everything that is set up before the tournament: teams, plan, project, clock, look and sounds. */
 export function SettingsView(props: {
   project: Store<Project>;
   setProject: StoreSetter<Project>;
@@ -68,20 +62,8 @@ export function SettingsView(props: {
   game: Game;
 }) {
   const [saved, setSaved] = createSignal(false);
-  /** Groups are opt-in: without any defined, nothing about them shows up. */
-  const hasGroups = () => props.project.groups.length > 0;
-  /** The next free letter for a new group, or undefined once all are taken. */
-  const nextGroup = () => GROUP_NAMES.find((name) => !props.project.groups.includes(name));
-  /** When each match starts, if the tournament has a start time. */
-  const starts = () => plannedStarts(props.project.timing, props.project.plan.length);
   let savedTimer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(savedTimer));
-
-  /** Whether the match is on the board with its clock started. */
-  const isOnClock = (index: number) => {
-    const { phase } = props.game.clock();
-    return index === props.project.current && (phase === "running" || phase === "paused");
-  };
 
   const createNew = async () => {
     if (!(await confirmReplace())) return;
@@ -121,63 +103,6 @@ export function SettingsView(props: {
     savedTimer = setTimeout(() => setSaved(false), SAVED_MARK_MS);
   };
 
-  const importCsv = async () => {
-    const [file] = await pickFiles(".csv,text/csv,text/plain");
-    if (!file) return;
-    const plan = parsePlan(decodeText(new Uint8Array(await file.arrayBuffer())));
-    if (plan.length === 0) {
-      await alertDialog({
-        title: "Kein Spielplan gefunden",
-        message: "In der Datei steht kein Spiel im Format Team1;Team2.",
-      });
-      return;
-    }
-    if (
-      props.project.plan.length > 0 &&
-      !(await confirmDialog({
-        title: "Spielplan ersetzen?",
-        message: `Die ${props.project.plan.length} Spiele im Projekt werden durch die ${plan.length} aus der Datei ersetzt.`,
-        confirmLabel: "Ersetzen",
-        danger: true,
-      }))
-    ) {
-      return;
-    }
-    props.setProject((s) => {
-      s.plan = plan;
-      s.groups = withPlanGroups(s.groups, plan);
-    });
-    props.game.loadMatch(0);
-  };
-
-  const addGroup = () => {
-    const name = nextGroup();
-    if (!name) return;
-    props.setProject((s) => {
-      s.groups.push(name);
-    });
-  };
-
-  const removeGroup = async (name: string) => {
-    const used = props.project.plan.filter((match) => match.group === name).length;
-    if (
-      used > 0 &&
-      !(await confirmDialog({
-        title: `Gruppe ${name} entfernen?`,
-        message:
-          used === 1 ? "Ein Spiel verliert seine Gruppe." : `${used} Spiele verlieren ihre Gruppe.`,
-        confirmLabel: "Entfernen",
-        danger: true,
-      }))
-    ) {
-      return;
-    }
-    props.setProject((s) => {
-      s.groups.splice(s.groups.indexOf(name), 1);
-      for (const match of s.plan) if (match.group === name) delete match.group;
-    });
-  };
-
   const enabled = (kind: SoundKind) => !props.project.disabledSounds.includes(kind);
 
   const addSounds = async (kind: SoundKind) => {
@@ -189,156 +114,32 @@ export function SettingsView(props: {
 
   return (
     <Columns template="minmax(0, 2fr) minmax(0, 1fr)" style={{ "min-height": 0 }}>
-      <Panel
-        title="Spielplan"
-        actions={
-          <Row>
-            <Show when={!hasGroups()}>
-              <Button variant="ghost" onClick={addGroup}>
-                Gruppen anlegen
-              </Button>
-            </Show>
-            <Button variant="ghost" onClick={importCsv}>
-              CSV einlesen
-            </Button>
-          </Row>
-        }
-        style={{ "align-items": "flex-start", "min-height": 0, "overflow-y": "auto" }}
-      >
-        <Show when={hasGroups()}>
-          <Row gap={6} style={{ "align-self": "stretch" }}>
-            <Muted>Gruppen:</Muted>
-            <For each={props.project.groups}>
-              {(name) => <GroupChip name={name} onRemove={() => removeGroup(name)} />}
-            </For>
-            <Button variant="ghost" size="small" disabled={!nextGroup()} onClick={addGroup}>
-              + Gruppe
-            </Button>
-          </Row>
-        </Show>
-        <Show
-          when={props.project.plan.length > 0}
-          fallback={
-            <Muted>
-              Noch keine Spiele. Füge Spiele hinzu oder lies einen Spielplan aus einer CSV-Datei ein
-              (eine Zeile pro Spiel, Team1;Team2, optional mit Gruppe: Team1;Team2;A).
-            </Muted>
-          }
-        >
-          <ol
-            style={{
-              "align-self": "stretch",
-              display: "flex",
-              "flex-direction": "column",
-              gap: "8px",
-              margin: 0,
-              padding: 0,
-              "list-style": "none",
-            }}
-          >
-            <For each={props.project.plan} keyed={false}>
-              {(match, index) => (
-                <li
-                  style={{
-                    display: "grid",
-                    "grid-template-columns": [
-                      "2em",
-                      starts() && "3.5em",
-                      hasGroups() && "5em",
-                      "minmax(0, 1fr) auto minmax(0, 1fr) auto",
-                    ]
-                      .filter(Boolean)
-                      .join(" "),
-                    "align-items": "center",
-                    gap: "10px",
-                  }}
-                >
-                  <span
-                    style={{
-                      color: color.muted,
-                      "text-align": "right",
-                      "font-variant-numeric": "tabular-nums",
-                    }}
-                  >
-                    {index + 1}
-                  </span>
-                  <Show when={starts()}>
-                    {(times) => (
-                      <span
-                        title="Geplanter Beginn"
-                        style={{ color: color.muted, "font-variant-numeric": "tabular-nums" }}
-                      >
-                        {times()[index]}
-                      </span>
-                    )}
-                  </Show>
-                  <Show when={hasGroups()}>
-                    <Select
-                      aria-label={`Spiel ${index + 1}, Gruppe`}
-                      value={match().group ?? ""}
-                      onChange={(e) => {
-                        const value = e.currentTarget.value;
-                        props.setProject((s) => {
-                          if (value) s.plan[index]!.group = value;
-                          else delete s.plan[index]!.group;
-                        });
-                      }}
-                    >
-                      <option value="">–</option>
-                      <For each={props.project.groups}>
-                        {(name) => <option value={name}>{name}</option>}
-                      </For>
-                    </Select>
-                  </Show>
-                  <TextInput
-                    aria-label={`Spiel ${index + 1}, Heim`}
-                    placeholder="Heim"
-                    value={match().home}
-                    onInput={(e) => {
-                      const value = e.currentTarget.value;
-                      props.setProject((s) => {
-                        s.plan[index]!.home = value;
-                      });
-                    }}
-                  />
-                  <span style={{ color: color.muted, "font-size": "14px" }}>vs.</span>
-                  <TextInput
-                    aria-label={`Spiel ${index + 1}, Gast`}
-                    placeholder="Gast"
-                    value={match().away}
-                    onInput={(e) => {
-                      const value = e.currentTarget.value;
-                      props.setProject((s) => {
-                        s.plan[index]!.away = value;
-                      });
-                    }}
-                  />
-                  <TextButton
-                    underline
-                    disabled={isOnClock(index)}
-                    title={isOnClock(index) ? "Das laufende Spiel lässt sich nicht entfernen." : ""}
-                    onClick={() => props.game.removeMatch(index)}
-                  >
-                    Entfernen
-                  </TextButton>
-                </li>
-              )}
-            </For>
-          </ol>
-        </Show>
-        <Button
-          onClick={() =>
-            props.setProject((s) => {
-              s.plan.push({ home: "", away: "" });
-            })
-          }
-        >
-          Spiel hinzufügen
-        </Button>
-      </Panel>
+      <Stack style={{ "min-height": 0, "overflow-y": "auto" }}>
+        <TeamsPanel project={props.project} setProject={props.setProject} />
+        <PlanPanel project={props.project} setProject={props.setProject} game={props.game} />
+      </Stack>
 
       <Stack style={{ "min-height": 0, "overflow-y": "auto" }}>
-        <Panel title="Projekt" gap={14}>
+        <Panel
+          title="Projekt"
+          gap={14}
+          actions={
+            <Row gap={6}>
+              <Button size="inline" onClick={save}>
+                Speichern
+                <Show when={saved()}>
+                  <DoneMark label="gespeichert" />
+                </Show>
+              </Button>
+              <Button size="inline" variant="ghost" onClick={load}>
+                Laden
+              </Button>
+              <Button size="inline" variant="ghost" onClick={createNew}>
+                Neu
+              </Button>
+            </Row>
+          }
+        >
           <Field label="Name">
             <TextInput
               value={props.project.name}
@@ -350,20 +151,6 @@ export function SettingsView(props: {
               }}
             />
           </Field>
-          <Row>
-            <Button onClick={save}>
-              Speichern
-              <Show when={saved()}>
-                <DoneMark label="gespeichert" />
-              </Show>
-            </Button>
-            <Button variant="ghost" onClick={load}>
-              Laden
-            </Button>
-            <Button variant="ghost" onClick={createNew}>
-              Neu
-            </Button>
-          </Row>
           <Muted>
             Änderungen bleiben im Browser erhalten. Mit „Speichern“ legst du das Projekt als
             .anzeigetafel-Datei ab und nimmst es auf einen anderen Rechner mit.
@@ -457,8 +244,6 @@ export function SettingsView(props: {
             )}
           </For>
         </Panel>
-
-        <CrestsPanel project={props.project} setProject={props.setProject} />
       </Stack>
     </Columns>
   );
@@ -562,32 +347,4 @@ function atLeast(min: number, input: HTMLInputElement): number {
   const value = Number.isNaN(input.valueAsNumber) ? min : Math.max(min, input.valueAsNumber);
   input.valueAsNumber = value;
   return value;
-}
-
-/** A defined group, with a button to remove it. */
-function GroupChip(props: { name: string; onRemove: () => void }) {
-  return (
-    <span
-      style={{
-        display: "inline-flex",
-        "align-items": "center",
-        gap: "8px",
-        padding: "4px 10px 4px 12px",
-        border: `1px solid ${color.line}`,
-        "border-radius": radius.control,
-        background: color.panel2,
-        "font-size": "14px",
-        "font-weight": 600,
-      }}
-    >
-      {props.name}
-      <TextButton
-        aria-label={`Gruppe ${props.name} entfernen`}
-        title={`Gruppe ${props.name} entfernen`}
-        onClick={() => props.onRemove()}
-      >
-        ✕
-      </TextButton>
-    </span>
-  );
 }

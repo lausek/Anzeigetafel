@@ -16,6 +16,18 @@ const VARIANTS = {
 } as const;
 
 const SIZES = {
+  /**
+   * For a panel's header: it takes no more height than the title (18px), so the header is no
+   * taller than one without buttons. The button itself is 26px tall and reaches 4px into the
+   * panel's padding above and below.
+   */
+  inline: {
+    padding: "3px 12px",
+    margin: "-4px 0",
+    "font-size": "14px",
+    "line-height": "18px",
+    "font-weight": 500,
+  },
   small: { padding: "5px 12px", "font-size": "14px", "font-weight": 500 },
   medium: { padding: "9px 16px", "font-weight": 600 },
   big: { padding: "14px 26px", "font-size": "18px", "font-weight": 600 },

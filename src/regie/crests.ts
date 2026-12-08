@@ -256,12 +256,6 @@ export function crestFromBytes(bytes: Uint8Array): string {
   return `data:image/png;base64,${btoa(binary)}`;
 }
 
-/** The teams of a plan, each once, in the order they first play. */
-export function teamsOf(plan: readonly { home: string; away: string }[]): string[] {
-  const names = plan.flatMap((match) => [match.home, match.away]).map((name) => name.trim());
-  return [...new Set(names.filter((name) => name !== ""))];
-}
-
 /** The crest of a team, if it has one. */
 export function crestOf(crests: Crests, team: string): string | null {
   return crests[team.trim()] ?? null;

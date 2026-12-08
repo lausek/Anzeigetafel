@@ -3,7 +3,7 @@ import type { JSX } from "@solidjs/web";
 import { Board } from "../shared/Board";
 import type { GameState, Look } from "../shared/state";
 import type { Game } from "./game";
-import { DEMO_PLAN } from "./plan";
+import { DEMO_GROUPS, DEMO_TEAMS, generatePlan } from "./tournament";
 import { color, Field, Panel, radius, Segmented, Slider } from "../ui";
 
 /**
@@ -95,12 +95,12 @@ const THEMES = [
  * The clock stands still at the full match time.
  */
 export function demoState(look: Look, durationMs: number): GameState {
-  const [match, next] = DEMO_PLAN;
+  const [match, next] = generatePlan(DEMO_TEAMS, DEMO_GROUPS);
   return {
     home: { name: match!.home, goals: 2, crest: null },
     away: { name: match!.away, goals: 1, crest: null },
     clock: { phase: "ready", durationMs, endsAt: null, remainingMs: durationMs, endingSoonMs: 0 },
-    next: next!,
+    next: { home: next!.home, away: next!.away },
     look,
   };
 }
