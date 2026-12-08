@@ -478,19 +478,14 @@ function BoardSettings(props: SettingsProps) {
   const hasMatch = () => props.project.plan.length > 0;
   return (
     <Columns template="minmax(0, 3fr) minmax(0, 2fr)" gap={20}>
-      <Stack gap={8}>
-        <BoardPreview
-          state={
-            hasMatch()
-              ? props.game.state()
-              : demoState(props.game.state().look, props.game.clock().durationMs)
-          }
-          now={props.now}
-        />
-        <Muted style={{ "font-size": "13px" }}>
-          {hasMatch() ? "Zeigt das aktuelle Spiel." : "Zeigt ein Spiel aus der Demo."}
-        </Muted>
-      </Stack>
+      <BoardPreview
+        state={
+          hasMatch()
+            ? props.game.state()
+            : demoState(props.game.state().look, props.game.clock().durationMs)
+        }
+        now={props.now}
+      />
       <Stack gap={14}>
         <LookFields game={props.game} />
       </Stack>
