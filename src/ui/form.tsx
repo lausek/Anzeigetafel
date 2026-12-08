@@ -117,10 +117,8 @@ export function Segmented<T>(props: {
 export function Switch(props: {
   label: string;
   checked: boolean;
-  disabled?: boolean;
   onChange: (on: boolean) => void;
 }) {
-  const cursor = () => (props.disabled ? "default" : "pointer");
   return (
     <label
       style={{
@@ -129,17 +127,15 @@ export function Switch(props: {
         gap: "6px",
         "font-size": "14px",
         color: color.muted,
-        cursor: cursor(),
-        opacity: props.disabled ? 0.5 : 1,
+        cursor: "pointer",
       }}
     >
       <input
         type="checkbox"
         role="switch"
         checked={props.checked}
-        disabled={props.disabled}
         onChange={(e) => props.onChange(e.currentTarget.checked)}
-        style={{ "accent-color": color.accent, margin: 0, cursor: cursor() }}
+        style={{ "accent-color": color.accent, margin: 0, cursor: "pointer" }}
       />
       {props.label}
     </label>

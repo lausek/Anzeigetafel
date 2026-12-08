@@ -8,7 +8,6 @@ import {
   Panel,
   Row,
   Select,
-  Switch as Toggle,
   TextButton,
   TextInput,
 } from "../ui";
@@ -21,7 +20,6 @@ import { decodeText, type Project } from "./project";
 import { shownName, type ResolvedTeam } from "./references";
 import { plannedStarts } from "./schedule";
 import {
-  FINALS_NEED,
   generateFinals,
   generatePlan,
   matchesTeams,
@@ -75,11 +73,9 @@ export function PlanPanel(props: {
       return entry?.kind === "match" ? `Spiel ${entry.index + 1}` : "Pause";
     },
   });
-  const generated = createMemo(() =>
-    generatePlan(props.project.teams, props.project.groups, props.project.finals),
-  );
+  const generated = createMemo(() => generatePlan(props.project.teams, props.project.groups));
   /** Whether the teams allow the finals (see `generateFinals`). */
-  const finalsPossible = () => generateFinals(props.project.teams, props.project.groups) !== null;
+  const hasFinals = () => generateFinals(props.project.teams, props.project.groups) !== null;
   const setMatch = (index: number, change: (match: Project["plan"][number]) => void) =>
     props.setProject((s) => change(s.plan[index]!));
 
@@ -177,25 +173,7 @@ export function PlanPanel(props: {
     <Panel
       title="Spielplan"
       actions={
-        <Row gap={16}>
-          <span
-            title={
-              finalsPossible()
-                ? "Halbfinale, Spiel um Platz 3 und Finale nach den Gruppenspielen"
-                : FINALS_NEED
-            }
-          >
-            <Toggle
-              label="Finalrunde"
-              checked={props.project.finals}
-              disabled={!finalsPossible()}
-              onChange={(on) =>
-                props.setProject((s) => {
-                  s.finals = on;
-                })
-              }
-            />
-          </span>
+        <Row>
           <Button variant="ghost" onClick={importCsv}>
             CSV einlesen
           </Button>
@@ -204,7 +182,7 @@ export function PlanPanel(props: {
             disabled={generateBlocked() !== null}
             title={
               generateBlocked() ??
-              `Jedes Team spielt einmal gegen jedes andere seiner Gruppe${props.project.finals && finalsPossible() ? ", danach die Finalrunde." : "."}`
+              `Jedes Team spielt einmal gegen jedes andere seiner Gruppe${hasFinals() ? ", danach Halbfinale, Spiel um Platz 3 und Finale." : "."}`
             }
             onClick={generate}
           >

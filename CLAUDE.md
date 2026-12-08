@@ -25,9 +25,9 @@ A frontend-only scoreboard for football tournaments, opened in two windows on th
 
 A **project** is a zip saved as `.anzeigetafel` (older `.zip` files still load) with a
 `manifest.json` holding the format version, the game plan (`plan.csv`, `Team1;Team2` per line, optionally `;Gruppe;Name`),
-the settings (`settings.json`, including the teams and their groups, whether there are finals and the breaks between matches),
+the settings (`settings.json`, including the teams and their groups and the breaks between matches),
 the sound files and the optional club crests (`crests.json` naming a PNG per team). The game plan is
-suggested from the teams (a round robin per group, optionally followed by semi-finals, the match for
+suggested from the teams (a round robin per group, then, where the groups allow, semi-finals, the match for
 3rd place and the final) and can then be edited and reordered by hand. A named match, like a final, is a
 knockout match: it counts for no table and a draw goes to penalties. Its teams can be references in plain
 text (`1. Gruppe A`, `2. Platz`, `Sieger Halbfinale 1`) that resolve once the matches they depend on are over.

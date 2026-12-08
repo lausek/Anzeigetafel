@@ -12,8 +12,8 @@ export interface TeamEntry {
 /**
  * The game plan for the teams: everyone plays everyone else in their group once. Without groups,
  * all teams form one. Teams without a group, while there are groups, play among themselves and
- * their matches count for no group. With `finals`, the finals follow, if the groups allow them
- * (see `generateFinals`).
+ * their matches count for no group. The finals follow, if the groups allow them (see
+ * `generateFinals`).
  *
  * The groups play their rounds side by side, match by match, so no group waits until another one
  * is done. Where possible, a team never plays two matches in a row, and every team is about as
@@ -22,10 +22,8 @@ export interface TeamEntry {
 export function generatePlan(
   teams: readonly TeamEntry[],
   groups: readonly string[],
-  finals = false,
 ): PlannedMatch[] {
-  const groupStage = generateGroupStage(teams, groups);
-  return finals ? [...groupStage, ...(generateFinals(teams, groups) ?? [])] : groupStage;
+  return [...generateGroupStage(teams, groups), ...(generateFinals(teams, groups) ?? [])];
 }
 
 function generateGroupStage(
@@ -89,10 +87,6 @@ export function withFinalsBreaks(
     .map((after) => ({ after, durationMs: FINALS_BREAK_MS }));
   return [...breaks, ...added];
 }
-
-/** Why the teams allow no finals, shown where they are offered. */
-export const FINALS_NEED =
-  "Die Finalrunde braucht mindestens vier Teams, ohne Gruppen oder in einer Gruppe, oder zwei oder vier Gruppen mit je mindestens zwei Teams.";
 
 /**
  * The finals after the group stage: two semi-finals, the match for third place and the final.

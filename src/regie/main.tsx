@@ -159,7 +159,6 @@ function Regie(props: { saved: Session | null }) {
       s.current = next.current;
       s.groups = next.groups;
       s.teams = next.teams;
-      s.finals = next.finals;
       s.breaks = next.breaks;
       s.disabledSounds = next.disabledSounds;
       // Settings change leaf by leaf, so only what actually differs re-renders.
