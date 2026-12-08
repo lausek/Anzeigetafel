@@ -853,6 +853,7 @@ function PlanTable(props: {
           name={shownName(resolved())}
           crest={resolved().team ? crestOf(props.crests, resolved().team!) : null}
           pending={resolved().isRef && !resolved().team ? pendingHint(resolved()) : null}
+          tied={resolved().tied.length > 0}
           crestFirst={side === "away"}
         />
       )}
@@ -1190,13 +1191,16 @@ const COLUMN = {
 /**
  * A team in the game plan, with its crest beside the name, facing the "vs.". The crest is as high
  * as the text, so it never makes the row higher. A reference that is not decided yet, like
- * "Sieger Halbfinale 1", is set apart as a placeholder.
+ * "Sieger Halbfinale 1", is set apart as a placeholder, in yellow for a place that teams share,
+ * as only the operator can decide it.
  */
 function TeamName(props: {
   name: string;
   crest: string | null;
   /** Why the reference is not decided yet, or null for a known team. */
   pending: string | null;
+  /** Whether teams share the place the reference stands for. */
+  tied: boolean;
   crestFirst: boolean;
 }) {
   const crest = () => (
@@ -1219,7 +1223,11 @@ function TeamName(props: {
   return (
     <span
       title={props.pending ?? undefined}
-      style={props.pending ? { color: color.muted, "font-style": "italic" } : undefined}
+      style={
+        props.pending
+          ? { color: props.tied ? color.pause : color.muted, "font-style": "italic" }
+          : undefined
+      }
     >
       <Show when={props.crestFirst}>{crest()}</Show>
       {props.name}

@@ -408,7 +408,8 @@ function MatchLine(props: {
 
 /**
  * Sets a reference, like "1. Gruppe A", apart from a team's name, and tells on hover which team
- * it stands for, or that it is not decided yet.
+ * it stands for, or that it is not decided yet. A place that teams share is yellow, as only the
+ * operator can decide it.
  */
 function refHint(team: ResolvedTeam | undefined): {
   title?: string;
@@ -417,7 +418,7 @@ function refHint(team: ResolvedTeam | undefined): {
   if (!team?.isRef) return {};
   return {
     title: team.team ? `Steht fest: ${shownName(team)}` : pendingHint(team),
-    style: { "font-style": "italic" },
+    style: { "font-style": "italic", color: team.tied.length > 0 ? color.pause : undefined },
   };
 }
 
