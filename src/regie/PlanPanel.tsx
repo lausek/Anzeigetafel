@@ -8,6 +8,7 @@ import {
   Panel,
   Row,
   Select,
+  RemoveButton,
   TextButton,
   TextInput,
 } from "../ui";
@@ -171,7 +172,6 @@ export function PlanPanel(props: {
 
   return (
     <Panel
-      title="Spielplan"
       actions={
         <Row>
           <Button variant="ghost" onClick={importCsv}>
@@ -394,14 +394,12 @@ function MatchLine(props: {
           });
         }}
       />
-      <TextButton
-        underline
+      <RemoveButton
+        label={`${label()} entfernen`}
         disabled={props.removeBlocked}
-        title={props.removeBlocked ? "Das laufende Spiel lässt sich nicht entfernen." : ""}
+        title={props.removeBlocked ? "Das laufende Spiel lässt sich nicht entfernen." : undefined}
         onClick={() => props.onRemove()}
-      >
-        Entfernen
-      </TextButton>
+      />
     </>
   );
 }
@@ -487,9 +485,7 @@ function BreakLine(props: {
           )}
         </For>
       </Row>
-      <TextButton underline onClick={() => props.onRemove()}>
-        Entfernen
-      </TextButton>
+      <RemoveButton label="Pause entfernen" onClick={() => props.onRemove()} />
     </>
   );
 }

@@ -8,8 +8,8 @@ import { DEMO_GROUPS, DEMO_TEAMS, generatePlan } from "./tournament";
 import { color, Field, Panel, radius, Segmented, Slider } from "../ui";
 
 /**
- * The Anzeigetafel as one tile: a preview of the board and how it looks. On the Live page it
- * previews the running match, in the Einstellungen a match from the demo.
+ * The Anzeigetafel as one tile on the Live page: a preview of the running match and how the
+ * board looks.
  */
 export function AnzeigetafelTile(props: {
   game: Game;
@@ -21,7 +21,6 @@ export function AnzeigetafelTile(props: {
   /** Laid over the preview, e.g. a button to open the Anzeigetafel. */
   overlay?: JSX.Element;
 }) {
-  const look = () => props.game.state().look;
   return (
     <Panel
       title="Anzeigetafel"
@@ -32,31 +31,47 @@ export function AnzeigetafelTile(props: {
         </Show>
       }
     >
-      <div
-        style={{
-          position: "relative",
-          "aspect-ratio": "16 / 9",
-          border: `1px solid ${color.line}`,
-          "border-radius": radius.small,
-          overflow: "hidden",
-        }}
-      >
-        <Board state={props.state} now={props.now} />
-        <Show when={props.overlay}>
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              display: "grid",
-              "place-items": "center",
-              background: "rgb(15 18 23 / 0.7)",
-            }}
-          >
-            {props.overlay}
-          </div>
-        </Show>
-      </div>
+      <BoardPreview state={props.state} now={props.now} overlay={props.overlay} />
+      <LookFields game={props.game} />
+    </Panel>
+  );
+}
 
+/** The board as the projector shows it, scaled down to the width it is given. */
+export function BoardPreview(props: { state: GameState; now: number; overlay?: JSX.Element }) {
+  return (
+    <div
+      style={{
+        position: "relative",
+        "aspect-ratio": "16 / 9",
+        border: `1px solid ${color.line}`,
+        "border-radius": radius.small,
+        overflow: "hidden",
+      }}
+    >
+      <Board state={props.state} now={props.now} />
+      <Show when={props.overlay}>
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            display: "grid",
+            "place-items": "center",
+            background: "rgb(15 18 23 / 0.7)",
+          }}
+        >
+          {props.overlay}
+        </div>
+      </Show>
+    </div>
+  );
+}
+
+/** How the board looks: its layout, its colors and the size of the teams and the clock. */
+export function LookFields(props: { game: Game }) {
+  const look = () => props.game.state().look;
+  return (
+    <>
       <Field label="Aufbau" as="div">
         <Segmented
           options={LAYOUT_OPTIONS}
@@ -89,18 +104,18 @@ export function AnzeigetafelTile(props: {
           onInput={(e) => props.game.setLook({ clockScale: e.currentTarget.valueAsNumber })}
         />
       </Field>
-    </Panel>
+    </>
   );
 }
 
-const LAYOUT_OPTIONS = [
+export const LAYOUT_OPTIONS = [
   { value: "classic", label: "Klassisch" },
   { value: "halves", label: "Hälften" },
   { value: "row", label: "Eine Zeile" },
   { value: "codes", label: "Kürzel" },
 ] as const satisfies readonly { value: Layout; label: string }[];
 
-const THEMES = [
+export const THEMES = [
   { value: "dark", label: "Weiß auf Schwarz" },
   { value: "light", label: "Schwarz auf Weiß" },
 ] as const satisfies readonly { value: Look["theme"]; label: string }[];

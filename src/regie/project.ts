@@ -48,6 +48,12 @@ export interface Project extends Settings {
   sounds: Record<SoundKind, SoundFile[]>;
   /** Optional: a team without a crest shows only its name. */
   crests: Crests;
+  /**
+   * When the project was last saved as a file, in milliseconds since the epoch, or null if it
+   * never was. It is kept in the browser only, not in the file: a loaded file counts as saved
+   * when it was written.
+   */
+  savedAt: number | null;
 }
 
 export interface Settings {
@@ -93,6 +99,7 @@ export function emptyProject(name = "Neues Projekt"): Project {
     plan: [],
     sounds: { kickoff: [], goal: [], ending: [], over: [] },
     crests: {},
+    savedAt: null,
     current: 0,
     groups: [],
     teams: [],
@@ -215,6 +222,7 @@ export async function importProject(file: File): Promise<Project> {
   }
 
   const project = emptyProject(file.name.replace(/\.(anzeigetafel|zip)$/i, ""));
+  project.savedAt = file.lastModified || null;
   project.plan = parsePlan(decodeText(entries[planPath]!));
   const settingsPath = paths.find((path) => /(^|\/)settings\.json$/i.test(path));
   if (settingsPath) {

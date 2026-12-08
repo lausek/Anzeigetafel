@@ -1,6 +1,17 @@
 import { createSignal, For, onCleanup, Show, type Store, type StoreSetter } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { Button, color, Muted, Panel, radius, Row, Select, TextButton, TextInput } from "../ui";
+import {
+  Button,
+  color,
+  Muted,
+  Panel,
+  radius,
+  RemoveButton,
+  Row,
+  Select,
+  TextButton,
+  TextInput,
+} from "../ui";
 import { bestFupaCrest } from "./crests";
 import { editCrest } from "./CrestSearch";
 import { confirmDialog } from "./Dialog";
@@ -214,7 +225,6 @@ export function TeamsPanel(props: {
 
   return (
     <Panel
-      title="Teams"
       actions={
         <Row gap={16}>
           {/* The groups live in the header, so creating them does not shift the list below. */}
@@ -348,14 +358,11 @@ export function TeamsPanel(props: {
                     </For>
                   </Select>
                 </Show>
-                <TextButton
-                  aria-label={`${team.name} entfernen`}
-                  title={`${team.name} entfernen`}
+                <RemoveButton
+                  label={`${team.name} entfernen`}
                   onClick={() => remove(team.name)}
-                  style={{ padding: "4px 6px", "justify-self": "end" }}
-                >
-                  ✕
-                </TextButton>
+                  style={{ "justify-self": "end" }}
+                />
               </li>
             )}
           </For>
