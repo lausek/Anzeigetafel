@@ -3,7 +3,7 @@ import { formatClock, isEndingSoon, remainingMs, type GameState } from "./state"
 import "./board.css";
 
 /**
- * The scoreboard itself. The Tafel renders it fullscreen, the Regie renders it as a
+ * The scoreboard itself. The Anzeigetafel renders it fullscreen, the Regie renders it as a
  * live preview. It sizes itself in container units, so it fits any box it is put in.
  */
 export function Board(props: { state: GameState; now: number }) {

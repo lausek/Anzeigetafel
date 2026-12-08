@@ -16,7 +16,7 @@ const APIS: BrowserApi[] = [
   },
   {
     name: "BroadcastChannel",
-    purpose: "verbindet Regie und Tafel",
+    purpose: "verbindet Regie und Anzeigetafel",
     required: true,
     isAvailable: () => typeof BroadcastChannel !== "undefined",
   },
