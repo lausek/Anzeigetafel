@@ -102,6 +102,12 @@ export function Panel(
   );
 }
 
+/**
+ * What lays out a part of a page: its actions and its content. `Panel` is one, a page can bring
+ * its own, e.g. to put the actions next to a heading of its own.
+ */
+export type Frame = (props: { actions?: JSX.Element; children?: JSX.Element }) => JSX.Element;
+
 const HEADING_SIZES = {
   large: { "font-size": "24px", "font-weight": 700 },
   medium: { "font-size": "20px", "font-weight": 700 },

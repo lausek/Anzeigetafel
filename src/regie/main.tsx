@@ -294,20 +294,29 @@ function Copyright() {
   return (
     <>
       © {year > FIRST_YEAR ? `${FIRST_YEAR}-${year}` : FIRST_YEAR} by{" "}
-      <a
-        href="https://lausek.eu"
-        target="_blank"
-        rel="noopener"
-        style={{
-          color: "inherit",
-          "text-decoration": "underline",
-          "text-decoration-color": color.line,
-          "text-underline-offset": "3px",
-        }}
-      >
-        lausek
-      </a>
+      <FooterLink href="https://lausek.eu">lausek</FooterLink>
+      {/* The crests are found with FuPa's club search. */}
+      {" | "}made with help from <FooterLink href="https://www.fupa.net">fupa.net</FooterLink>
     </>
+  );
+}
+
+/** A link in the footer, as quiet as the text around it. */
+function FooterLink(props: { href: string; children: string }) {
+  return (
+    <a
+      href={props.href}
+      target="_blank"
+      rel="noopener"
+      style={{
+        color: "inherit",
+        "text-decoration": "underline",
+        "text-decoration-color": color.line,
+        "text-underline-offset": "3px",
+      }}
+    >
+      {props.children}
+    </a>
   );
 }
 

@@ -88,11 +88,27 @@ export function TextButton(props: ButtonAttributes & { active?: boolean; underli
   );
 }
 
-/** A check mark after a button's label, e.g. once its action succeeded. */
-export function DoneMark(props: { label: string }) {
+/**
+ * A ✕ that removes the thing in its row, the same everywhere in the Regie. `label` says what it
+ * removes, for screen readers and on hover; `title` replaces the hover text, e.g. to say why the
+ * button is disabled.
+ */
+export function RemoveButton(props: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  title?: string;
+  style?: JSX.CSSProperties;
+}) {
   return (
-    <span aria-label={props.label} style={{ "margin-left": "6px", color: color.accent }}>
-      ✓
-    </span>
+    <TextButton
+      aria-label={props.label}
+      title={props.title ?? props.label}
+      disabled={props.disabled}
+      onClick={() => props.onClick()}
+      style={{ padding: "4px 6px", ...props.style }}
+    >
+      ✕
+    </TextButton>
   );
 }
