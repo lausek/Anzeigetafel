@@ -263,12 +263,18 @@ function cutOutBackground(context: CanvasRenderingContext2D): Box {
 const RAMP = 0.1;
 
 /**
+ * Below this opacity a group of fringe pixels that reaches no other part of the crest is a blot of
+ * compression noise in the white. JPEG leaves such blots at up to about 30 % opacity.
+ */
+const SPECK = 0.4;
+
+/**
  * Takes the white out of the pixels up to `FRINGE` pixels away from the white background. A pixel
  * is read as the most opaque color that, laid over white, gives it: (255, 255, 205) is pure yellow
  * at 20 % opacity. Only the blend is unmixed: a pixel lighter than its more inward neighbour. A
  * solid pale or mid-tone edge stays as it is, and so does a dark outline, which is opaque already
- * and ends the fringe. Faint specks in the white that never reach the crest are compression noise
- * and turn transparent.
+ * and ends the fringe. Faint specks that lie wholly within the fringe and never reach the crest are
+ * compression noise and turn transparent.
  */
 function unmixFringe(
   data: Uint8ClampedArray,
@@ -311,9 +317,10 @@ function unmixFringe(
     }
   }
 
-  // Islands of faint pixels in the white that touch no part of the crest.
+  // Islands of faint pixels in the white that touch no part of the crest: neither a pixel at least
+  // `SPECK` opaque nor one beyond the fringe, so a pale part of the crest standing apart stays.
   const island = new Uint8Array(size);
-  const isFaint = (pixel: number) => isCrest(pixel) && opacity[pixel]! < NOISE;
+  const isFaint = (pixel: number) => isCrest(pixel) && opacity[pixel]! < SPECK;
   for (let seed = 0; seed < size; seed++) {
     if (!distance[seed] || island[seed] || !isFaint(seed)) continue;
     const members = [seed];
@@ -322,7 +329,7 @@ function unmixFringe(
     for (let head = 0; head < members.length; head++) {
       for (const next of neighbours(members[head]!)) {
         if (!isCrest(next)) continue;
-        if (!isFaint(next)) reachesCrest = true;
+        if (!isFaint(next) || !distance[next]) reachesCrest = true;
         else if (!island[next]) {
           island[next] = 1;
           members.push(next);
