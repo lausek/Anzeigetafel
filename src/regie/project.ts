@@ -1,6 +1,6 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "fflate";
 import type { Look } from "../shared/state";
-import { confirmDialog } from "./ConfirmDialog";
+import { confirmDialog } from "./Dialog";
 import type { PlannedMatch } from "./game";
 import { DEMO_PLAN, formatPlan, parsePlan } from "./plan";
 
@@ -83,7 +83,7 @@ export async function exportProject(project: Project): Promise<Blob> {
 export function confirmReplace(): Promise<boolean> {
   return confirmDialog({
     title: "Aktuelles Projekt ersetzen?",
-    message: "Exportiere es vorher unter „Einstellungen“, wenn du es behalten willst.",
+    message: "Speichere es vorher unter „Einstellungen“ als Datei, wenn du es behalten willst.",
     confirmLabel: "Ersetzen",
     danger: true,
   });

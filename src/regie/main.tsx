@@ -10,12 +10,12 @@ import {
   snapshot,
 } from "solid-js";
 import { render } from "@solidjs/web";
-import { Board } from "../shared/Board";
 import { createNow } from "../shared/now";
 import { formatClock, isEndingSoon, remainingMs, type Phase } from "../shared/state";
 import { createBroadcastChannelTransport } from "../shared/transport";
 import { createGame, type Game, type PlannedMatch, type Side } from "./game";
-import { confirmDialog } from "./ConfirmDialog";
+import { AnzeigetafelTile } from "./AnzeigetafelTile";
+import { alertDialog, confirmDialog } from "./Dialog";
 import { pickFiles } from "./files";
 import {
   confirmReplace,
@@ -25,7 +25,7 @@ import {
   importProject,
   type Project,
 } from "./project";
-import { LookSettings, SettingsView } from "./SettingsView";
+import { SettingsView } from "./SettingsView";
 import { setSoundLibrary } from "./sounds";
 import { loadSession, saveSession, type Session } from "./storage";
 import { StorageError } from "./StorageError";
@@ -169,7 +169,7 @@ function Regie(props: { saved: Session | null }) {
         <Show when={saveFailed()}>
           <p class="warning" role="alert">
             Das Projekt ließ sich nicht im Browser speichern und ginge beim Neuladen verloren.
-            Exportiere es unter „Einstellungen“.
+            Speichere es unter „Einstellungen“ als Datei.
           </p>
         </Show>
       </header>
@@ -189,14 +189,17 @@ function Regie(props: { saved: Session | null }) {
           }}
           onLoad={async () => {
             const [file] = await pickFiles(".zip,application/zip");
-            if (!file || !(await mayReplace())) return null;
+            if (!file || !(await mayReplace())) return;
             try {
               replaceProject(await importProject(file));
             } catch (error) {
-              return importErrorMessage(error);
+              await alertDialog({
+                title: "Projekt nicht geladen",
+                message: importErrorMessage(error),
+              });
+              return;
             }
             setView("live");
-            return null;
           }}
           onDemo={async () => {
             if (!(await mayReplace())) return;
@@ -225,25 +228,19 @@ function Regie(props: { saved: Session | null }) {
             />
           </div>
           <aside class="live__side">
-            <section class="panel">
-              <div class="panel__head">
-                <h2 class="panel__title">Anzeigetafel</h2>
-                <span class="muted">
-                  {anzeigetafelConnected() ? "Verbunden" : "Nicht geöffnet"}
-                </span>
-              </div>
-              <div class="preview">
-                <Board state={game.state()} now={now()} />
-                <Show when={!anzeigetafelConnected()}>
-                  <div class="preview__overlay">
-                    <button class="btn" onClick={openAnzeigetafel}>
-                      Anzeigetafel öffnen
-                    </button>
-                  </div>
-                </Show>
-              </div>
-            </section>
-            <LookSettings game={game} />
+            <AnzeigetafelTile
+              game={game}
+              state={game.state()}
+              now={now()}
+              status={anzeigetafelConnected() ? "Verbunden" : "Nicht geöffnet"}
+              overlay={
+                anzeigetafelConnected() ? undefined : (
+                  <button class="btn" onClick={openAnzeigetafel}>
+                    Anzeigetafel öffnen
+                  </button>
+                )
+              }
+            />
           </aside>
         </div>
       </Show>
@@ -264,11 +261,9 @@ function StartView(props: {
   now: number;
   onContinue: () => void;
   onCreate: () => void;
-  /** Resolves with an error message when the project could not be loaded. */
-  onLoad: () => Promise<string | null>;
+  onLoad: () => void;
   onDemo: () => void;
 }) {
-  const [loadError, setLoadError] = createSignal<string | null>(null);
   const state = () => props.game.state();
   const left = () => formatClock(remainingMs(state().clock, props.now));
   return (
@@ -296,7 +291,7 @@ function StartView(props: {
         <h2 class="start__title">{props.hasPlan ? "Anderes Projekt" : "Anzeigetafel"}</h2>
         <p class="muted">
           Ein Projekt enthält den Spielplan und die Töne eines Turniers. Lege ein neues an oder lade
-          ein exportiertes Projekt (Zip).
+          ein gespeichertes Projekt (Zip-Datei).
         </p>
         <div class="start__actions">
           <button
@@ -305,17 +300,10 @@ function StartView(props: {
           >
             Neues Projekt
           </button>
-          <button
-            class="btn btn--big"
-            onClick={async () => {
-              setLoadError(null);
-              setLoadError(await props.onLoad());
-            }}
-          >
+          <button class="btn btn--big" onClick={() => props.onLoad()}>
             Projekt laden
           </button>
         </div>
-        <Show when={loadError()}>{(text) => <p class="message message--error">{text()}</p>}</Show>
       </section>
 
       <section class="panel start__section">

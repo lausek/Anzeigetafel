@@ -167,6 +167,12 @@ input {
   outline-offset: 2px;
 }
 
+/* A check mark after the label, e.g. once the action succeeded. */
+.btn__mark {
+  margin-left: 6px;
+  color: var(--accent);
+}
+
 .btn--ghost {
   background: transparent;
 }
