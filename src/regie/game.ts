@@ -8,6 +8,8 @@ import {
   playGameOver,
   playGoal,
   playKickoff,
+  setEndingSoonPaused,
+  stopEndingSoon,
   stopGoal,
   stopSounds,
 } from "./sounds";
@@ -35,6 +37,21 @@ export interface PlannedMatch extends Match {
    * when the goals are level, and counts for no table.
    */
   penalties?: Score;
+  /**
+   * When the match kicked off, in milliseconds since the epoch. Matches are not always played
+   * in plan order, so this is how the table knows which one was played last. Results from
+   * before it was recorded have none.
+   */
+  playedAt?: number;
+}
+
+/** Marks the match as played, the first time only: it gets a result and its kickoff time. */
+function markPlayed(match: PlannedMatch): Score {
+  if (!match.result) {
+    match.result = { home: 0, away: 0 };
+    match.playedAt = Date.now();
+  }
+  return match.result;
 }
 
 /** Where the clock of the current match stands. Its times live in the project. */
@@ -156,6 +173,7 @@ export function createGame(
     if (phase !== "ready" && phase !== "paused") return;
     // Only the first start is a kickoff, resuming after a pause is not.
     if (phase === "ready" && soundOn("kickoff")) playKickoff();
+    setEndingSoonPaused(false);
     setProgress((p) => {
       p.phase = "running";
       p.endsAt = Date.now() + remainingMs;
@@ -164,9 +182,7 @@ export function createGame(
       p.remainingMs = remainingMs;
     });
     // A result marks the match as played.
-    updateMatch((match) => {
-      match.result ??= { home: 0, away: 0 };
-    });
+    updateMatch(markPlayed);
   };
 
   const pause = () => {
@@ -177,6 +193,8 @@ export function createGame(
       p.remainingMs = Math.max(0, endsAt - Date.now());
       p.endsAt = null;
     });
+    // The "ending soon" loop keeps going through the pause, only quieter.
+    setEndingSoonPaused(true);
   };
 
   const resetClock = () => {
@@ -195,6 +213,14 @@ export function createGame(
     setProject((s) => {
       s.current = index;
     });
+  };
+
+  /** Whether the plan has a match after the current one. */
+  const hasNextMatch = () => project.current + 1 < project.plan.length;
+
+  /** Puts the plan's match after the current one on the board, if there is one. */
+  const nextMatch = () => {
+    if (hasNextMatch()) loadMatch(project.current + 1);
   };
 
   /** Removes a match from the plan. The match on the board stays, unless it is the one removed. */
@@ -220,6 +246,8 @@ export function createGame(
         p.endsAt = null;
         p.remainingMs = 0;
       });
+      // The loop ends with the match, whether or not the final whistle sounds.
+      stopEndingSoon();
       if (soundOn("over")) playGameOver();
     } else if (left <= endingSoonMs && !endingSoonPlayed) {
       endingSoonPlayed = true;
@@ -276,6 +304,8 @@ export function createGame(
     pause,
     resetClock,
     loadMatch,
+    hasNextMatch,
+    nextMatch,
     removeMatch,
     tick,
     toggle: () => (progress.phase === "running" ? pause() : start()),
@@ -283,8 +313,8 @@ export function createGame(
       if (delta < 0) stopGoal();
       else if (soundOn("goal")) playGoal();
       updateMatch((match) => {
-        match.result ??= { home: 0, away: 0 };
-        match.result[side] = Math.max(0, match.result[side] + delta);
+        const result = markPlayed(match);
+        result[side] = Math.max(0, result[side] + delta);
       });
     },
     /** Counts a penalty, or takes one back, in the current match's shootout. */
