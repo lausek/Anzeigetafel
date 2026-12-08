@@ -40,7 +40,6 @@ export function Button(
         border: `1px solid ${variant().border}`,
         "border-radius": radius.control,
         color: variant().fg,
-        cursor: "pointer",
         transition: "background 0.15s, transform 0.05s",
         ...SIZES[props.size ?? "medium"],
         ...props.style,
@@ -66,7 +65,6 @@ export function TextButton(props: ButtonAttributes & { active?: boolean; underli
         padding: 0,
         border: 0,
         background: "none",
-        cursor: "pointer",
         ...(props.underline && {
           "font-size": "14px",
           "text-decoration": "underline",

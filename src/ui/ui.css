@@ -44,6 +44,7 @@ input {
 
 .ui-button {
   background: var(--ui-bg);
+  cursor: pointer;
 }
 
 .ui-button:hover:not(:disabled) {
@@ -56,6 +57,7 @@ input {
 
 .ui-text-button {
   color: var(--ui-fg);
+  cursor: pointer;
 }
 
 .ui-text-button:hover:not(:disabled) {
