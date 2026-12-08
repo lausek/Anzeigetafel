@@ -183,7 +183,11 @@ function parseSettings(text: string, planLength: number): Settings {
   // Files from before groups have none.
   const { current, groups = [], timing, look }: Partial<Settings> = settings ?? {};
   if (!isNumber(current, 0) || !Number.isInteger(current) || current > planLength) throw invalid;
-  if (!Array.isArray(groups) || !groups.every((g) => typeof g === "string" && g.trim())) {
+  // A semicolon or line break would corrupt the group column of plan.csv.
+  if (
+    !Array.isArray(groups) ||
+    !groups.every((g) => typeof g === "string" && g.trim() && !/[;\r\n]/.test(g))
+  ) {
     throw invalid;
   }
   if (!timing || !isNumber(timing.durationMs, 1) || !isNumber(timing.endingSoonMs, 0)) {

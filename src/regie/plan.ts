@@ -25,6 +25,8 @@ export function formatPlan(plan: PlannedMatch[]): string {
 /**
  * The project's groups, completed with any group the plan uses that is not defined yet, e.g.
  * after reading a CSV. Keeps the order of the defined groups and appends the new ones.
+ * The project keeps one central list of groups and a match's group must be one of them, so
+ * every place where data comes in (CSV import, file import, session restore) calls this.
  */
 export function withPlanGroups(groups: string[], plan: PlannedMatch[]): string[] {
   const used = plan.flatMap((match) => (match.group ? [match.group] : []));
