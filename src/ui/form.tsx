@@ -1,0 +1,107 @@
+import { For, omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { TextButton } from "./Button";
+import { color, radius } from "./theme";
+
+/** A labelled control: the label above, the control below. */
+export function Field(props: { label: string; children: JSX.Element; as?: "label" | "div" }) {
+  const style: JSX.CSSProperties = {
+    display: "flex",
+    "flex-direction": "column",
+    gap: "6px",
+    "font-size": "13px",
+    color: color.muted,
+  };
+  // A group of buttons is no single control, so it must not sit in a <label>.
+  return props.as === "div" ? (
+    <div style={style}>
+      {props.label}
+      {props.children}
+    </div>
+  ) : (
+    <label style={style}>
+      {props.label}
+      {props.children}
+    </label>
+  );
+}
+
+/**
+ * A text or number input. `bare` hides the frame until it is hovered or focused, for a value
+ * that is mostly read and only sometimes edited.
+ */
+export function TextInput(
+  props: Omit<JSX.InputHTMLAttributes<HTMLInputElement>, "style"> & {
+    bare?: boolean;
+    style?: JSX.CSSProperties;
+  },
+) {
+  const rest = omit(props, "bare", "style");
+  return (
+    <input
+      {...rest}
+      class="ui-input"
+      style={{
+        "--ui-border": props.bare ? "transparent" : color.line,
+        "--ui-border-hover": color.line,
+        "--ui-bg": props.bare ? "transparent" : color.bg,
+        "--ui-bg-hover": color.bg,
+        padding: "8px 10px",
+        "border-width": "1px",
+        "border-style": "solid",
+        "border-radius": radius.control,
+        "font-size": "15px",
+        color: color.fg,
+        ...(props.bare && { outline: "none" }),
+        ...props.style,
+      }}
+    />
+  );
+}
+
+export function Slider(
+  props: Omit<JSX.InputHTMLAttributes<HTMLInputElement>, "type" | "style"> & {
+    style?: JSX.CSSProperties;
+  },
+) {
+  const rest = omit(props, "style");
+  return <input {...rest} type="range" style={{ "accent-color": color.accent, ...props.style }} />;
+}
+
+/** Picks one of a few options, all of them in view. */
+export function Segmented<T>(props: {
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div
+      style={{
+        display: "grid",
+        "grid-auto-columns": "1fr",
+        "grid-auto-flow": "column",
+        padding: "3px",
+        border: `1px solid ${color.line}`,
+        "border-radius": radius.control,
+        background: color.bg,
+      }}
+    >
+      <For each={props.options}>
+        {(option) => (
+          <TextButton
+            active={option.value === props.value}
+            aria-pressed={option.value === props.value ? "true" : "false"}
+            onClick={() => props.onChange(option.value)}
+            style={{
+              padding: "8px",
+              "border-radius": radius.small,
+              background: option.value === props.value ? color.panel2 : "transparent",
+            }}
+          >
+            {option.label}
+          </TextButton>
+        )}
+      </For>
+    </div>
+  );
+}

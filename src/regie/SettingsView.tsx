@@ -7,6 +7,20 @@ import {
   type Store,
   type StoreSetter,
 } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import {
+  Button,
+  color,
+  Columns,
+  DoneMark,
+  Field,
+  Muted,
+  Panel,
+  Row,
+  Stack,
+  TextButton,
+  TextInput,
+} from "../ui";
 import { alertDialog, confirmDialog, confirmReplace, importErrorMessage } from "./Dialog";
 import type { Game } from "./game";
 import { AnzeigetafelTile, demoState } from "./AnzeigetafelTile";
@@ -128,29 +142,56 @@ export function SettingsView(props: {
   };
 
   return (
-    <div class="project">
-      <section class="panel project__plan">
-        <div class="panel__head">
-          <h2 class="panel__title">Spielplan</h2>
-          <button class="btn btn--ghost" onClick={importCsv}>
+    <Columns template="minmax(0, 2fr) minmax(0, 1fr)" style={{ "min-height": 0 }}>
+      <Panel
+        title="Spielplan"
+        actions={
+          <Button variant="ghost" onClick={importCsv}>
             CSV einlesen
-          </button>
-        </div>
+          </Button>
+        }
+        style={{ "align-items": "flex-start", "min-height": 0, "overflow-y": "auto" }}
+      >
         <Show
           when={props.project.plan.length > 0}
           fallback={
-            <p class="muted">
+            <Muted>
               Noch keine Spiele. Füge Spiele hinzu oder lies einen Spielplan aus einer CSV-Datei ein
               (eine Zeile pro Spiel, Team1;Team2).
-            </p>
+            </Muted>
           }
         >
-          <ol class="plan-edit">
+          <ol
+            style={{
+              "align-self": "stretch",
+              display: "flex",
+              "flex-direction": "column",
+              gap: "8px",
+              margin: 0,
+              padding: 0,
+              "list-style": "none",
+            }}
+          >
             <For each={props.project.plan} keyed={false}>
               {(match, index) => (
-                <li class="plan-edit__row">
-                  <span class="plan-edit__number">{index + 1}</span>
-                  <input
+                <li
+                  style={{
+                    display: "grid",
+                    "grid-template-columns": "2em minmax(0, 1fr) auto minmax(0, 1fr) auto",
+                    "align-items": "center",
+                    gap: "10px",
+                  }}
+                >
+                  <span
+                    style={{
+                      color: color.muted,
+                      "text-align": "right",
+                      "font-variant-numeric": "tabular-nums",
+                    }}
+                  >
+                    {index + 1}
+                  </span>
+                  <TextInput
                     aria-label={`Spiel ${index + 1}, Heim`}
                     placeholder="Heim"
                     value={match().home}
@@ -161,8 +202,8 @@ export function SettingsView(props: {
                       });
                     }}
                   />
-                  <span class="muted">vs.</span>
-                  <input
+                  <span style={{ color: color.muted, "font-size": "14px" }}>vs.</span>
+                  <TextInput
                     aria-label={`Spiel ${index + 1}, Gast`}
                     placeholder="Gast"
                     value={match().away}
@@ -173,21 +214,20 @@ export function SettingsView(props: {
                       });
                     }}
                   />
-                  <button
-                    class="link"
+                  <TextButton
+                    underline
                     disabled={isOnClock(index)}
                     title={isOnClock(index) ? "Das laufende Spiel lässt sich nicht entfernen." : ""}
                     onClick={() => props.game.removeMatch(index)}
                   >
                     Entfernen
-                  </button>
+                  </TextButton>
                 </li>
               )}
             </For>
           </ol>
         </Show>
-        <button
-          class="btn"
+        <Button
           onClick={() =>
             props.setProject((s) => {
               s.plan.push({ home: "", away: "" });
@@ -195,16 +235,13 @@ export function SettingsView(props: {
           }
         >
           Spiel hinzufügen
-        </button>
-      </section>
+        </Button>
+      </Panel>
 
-      <div class="project__side">
-        <section class="panel project__file">
-          <h2 class="panel__title">Projekt</h2>
-          <label class="field">
-            Name
-            <input
-              class="input"
+      <Stack style={{ "min-height": 0, "overflow-y": "auto" }}>
+        <Panel title="Projekt" gap={14}>
+          <Field label="Name">
+            <TextInput
               value={props.project.name}
               onInput={(e) => {
                 const value = e.currentTarget.value;
@@ -213,28 +250,26 @@ export function SettingsView(props: {
                 });
               }}
             />
-          </label>
-          <div class="button-row">
-            <button class="btn" onClick={save}>
+          </Field>
+          <Row>
+            <Button onClick={save}>
               Speichern
               <Show when={saved()}>
-                <span class="btn__mark" aria-label="gespeichert">
-                  ✓
-                </span>
+                <DoneMark label="gespeichert" />
               </Show>
-            </button>
-            <button class="btn btn--ghost" onClick={load}>
+            </Button>
+            <Button variant="ghost" onClick={load}>
               Laden
-            </button>
-            <button class="btn btn--ghost" onClick={createNew}>
+            </Button>
+            <Button variant="ghost" onClick={createNew}>
               Neu
-            </button>
-          </div>
-          <p class="muted">
+            </Button>
+          </Row>
+          <Muted>
             Änderungen bleiben im Browser erhalten. Mit „Speichern“ legst du das Projekt als
             Zip-Datei ab und nimmst es auf einen anderen Rechner mit.
-          </p>
-        </section>
+          </Muted>
+        </Panel>
 
         <ClockSettings game={props.game} />
         <AnzeigetafelTile
@@ -244,39 +279,47 @@ export function SettingsView(props: {
           status="Vorschau mit Demo-Spiel"
         />
 
-        <section class="panel">
-          <h2 class="panel__title">Töne</h2>
-          <p class="muted">Bei mehreren Tönen wird jedes Mal zufällig einer gespielt.</p>
+        <Panel title="Töne" gap={0}>
+          <Muted style={{ "margin-top": "12px" }}>
+            Bei mehreren Tönen wird jedes Mal zufällig einer gespielt.
+          </Muted>
           <For each={SOUND_KINDS}>
             {(kind) => (
-              <div class="sounds">
-                <div class="panel__head">
-                  <h3 class="sounds__title">{SOUND_LABEL[kind]}</h3>
-                  <button class="btn btn--ghost" onClick={() => addSounds(kind)}>
+              <Panel
+                plain
+                sub
+                title={SOUND_LABEL[kind]}
+                actions={
+                  <Button variant="ghost" onClick={() => addSounds(kind)}>
                     Töne hinzufügen
-                  </button>
-                </div>
+                  </Button>
+                }
+                gap={8}
+                style={{
+                  "padding-top": "14px",
+                  "margin-top": "14px",
+                  "border-top": `1px solid ${color.line}`,
+                }}
+              >
                 <Show
                   when={props.project.sounds[kind].length > 0}
                   fallback={
-                    <div class="sounds__item">
-                      <span class="sounds__name muted">Eingebauter Ton</span>
-                      <button class="link" onClick={() => PLAY_BUILT_IN[kind]()}>
+                    <SoundItem name="Eingebauter Ton" muted>
+                      <TextButton underline onClick={() => PLAY_BUILT_IN[kind]()}>
                         Anhören
-                      </button>
-                    </div>
+                      </TextButton>
+                    </SoundItem>
                   }
                 >
-                  <ul class="sounds__list">
+                  <Stack gap={6}>
                     <For each={props.project.sounds[kind]}>
                       {(sound, index) => (
-                        <li class="sounds__item">
-                          <span class="sounds__name">{sound.name}</span>
-                          <button class="link" onClick={() => previewSound(sound.blob)}>
+                        <SoundItem name={sound.name}>
+                          <TextButton underline onClick={() => previewSound(sound.blob)}>
                             Anhören
-                          </button>
-                          <button
-                            class="link"
+                          </TextButton>
+                          <TextButton
+                            underline
                             onClick={() => {
                               stopSounds();
                               props.setProject((s) => {
@@ -285,17 +328,38 @@ export function SettingsView(props: {
                             }}
                           >
                             Entfernen
-                          </button>
-                        </li>
+                          </TextButton>
+                        </SoundItem>
                       )}
                     </For>
-                  </ul>
+                  </Stack>
                 </Show>
-              </div>
+              </Panel>
             )}
           </For>
-        </section>
-      </div>
+        </Panel>
+      </Stack>
+    </Columns>
+  );
+}
+
+/** One sound: its file name, cut short if needed, and what can be done with it. */
+function SoundItem(props: { name: string; muted?: boolean; children: JSX.Element }) {
+  return (
+    <div style={{ display: "flex", "align-items": "baseline", gap: "12px", "font-size": "14px" }}>
+      <span
+        style={{
+          flex: 1,
+          "min-width": 0,
+          overflow: "hidden",
+          "text-overflow": "ellipsis",
+          "white-space": "nowrap",
+          color: props.muted ? color.muted : undefined,
+        }}
+      >
+        {props.name}
+      </span>
+      {props.children}
     </div>
   );
 }
@@ -303,14 +367,10 @@ export function SettingsView(props: {
 function ClockSettings(props: { game: Game }) {
   const clock = () => props.game.clock();
   return (
-    <section class="panel settings">
-      <h2 class="panel__title">Spielzeit</h2>
-
-      <div class="field-row">
-        <label class="field">
-          Spielzeit (Min.)
-          <input
-            class="input"
+    <Panel title="Spielzeit" gap={14}>
+      <Columns template="1fr 1fr" gap={12}>
+        <Field label="Spielzeit (Min.)">
+          <TextInput
             type="number"
             min="1"
             max="90"
@@ -318,11 +378,9 @@ function ClockSettings(props: { game: Game }) {
             disabled={clock().phase === "running" || clock().phase === "paused"}
             onChange={(e) => props.game.setDurationMinutes(atLeast(1, e.currentTarget))}
           />
-        </label>
-        <label class="field">
-          Endet bald ab (Sek.)
-          <input
-            class="input"
+        </Field>
+        <Field label="Endet bald ab (Sek.)">
+          <TextInput
             type="number"
             min="0"
             max="600"
@@ -330,9 +388,9 @@ function ClockSettings(props: { game: Game }) {
             value={clock().endingSoonMs / 1000}
             onChange={(e) => props.game.setEndingSoonSeconds(atLeast(0, e.currentTarget))}
           />
-        </label>
-      </div>
-    </section>
+        </Field>
+      </Columns>
+    </Panel>
   );
 }
 

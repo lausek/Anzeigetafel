@@ -1,0 +1,94 @@
+/* Only what inline styles cannot express. Everything else lives on the components. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Without the keyframes an `animation: pulse ...` does nothing, so reduced motion stays still. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes pulse {
+    50% {
+      opacity: 0.55;
+    }
+  }
+}
+
+/*
+ * Interaction states cannot be inline styles either. The components set their colors as custom
+ * properties inline, these rules only switch between them.
+ */
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+.ui-button {
+  background: var(--ui-bg);
+}
+
+.ui-button:hover:not(:disabled) {
+  background: var(--ui-bg-hover);
+}
+
+.ui-button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.ui-text-button {
+  color: var(--ui-fg);
+}
+
+.ui-text-button:hover:not(:disabled) {
+  color: var(--ui-fg-hover);
+}
+
+.ui-button:disabled,
+.ui-text-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ui-button:focus-visible,
+.ui-text-button:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+.ui-input {
+  border-color: var(--ui-border);
+  background: var(--ui-bg);
+}
+
+.ui-input:hover,
+.ui-input:focus {
+  border-color: var(--ui-border-hover);
+  background: var(--ui-bg-hover);
+}
+
+.ui-input:disabled {
+  opacity: 0.5;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
