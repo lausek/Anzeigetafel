@@ -41,6 +41,7 @@ import {
   type Project,
   type SoundKind,
 } from "./project";
+import { CrestsPanel } from "./CrestsPanel";
 import { pickFiles, saveFile } from "./files";
 import { previewBuiltIn, previewSound, stopKind, stopSounds } from "./sounds";
 
@@ -57,7 +58,7 @@ const GROUP_NAMES = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
 /** How long the save button shows its check mark after the project was saved. */
 const SAVED_MARK_MS = 3000;
 
-/** Everything that is set up before the tournament: project, plan, sounds, clock and look. */
+/** Everything that is set up before the tournament: project, plan, clock, look, sounds and crests. */
 export function SettingsView(props: {
   project: Store<Project>;
   setProject: StoreSetter<Project>;
@@ -434,6 +435,8 @@ export function SettingsView(props: {
             )}
           </For>
         </Panel>
+
+        <CrestsPanel project={props.project} setProject={props.setProject} />
       </Stack>
     </Columns>
   );

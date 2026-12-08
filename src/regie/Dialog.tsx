@@ -1,6 +1,6 @@
 import { onSettled, Show } from "solid-js";
-import { render } from "@solidjs/web";
-import { Button, color, Heading, Muted, radius, Row } from "../ui";
+import { render, type JSX } from "@solidjs/web";
+import { Button, color, Heading, Muted, radius, Row, Stack } from "../ui";
 import { ProjectFormatError } from "./project";
 
 export interface ConfirmOptions {
@@ -56,42 +56,104 @@ interface DialogOptions {
   danger?: boolean;
 }
 
-/** Renders the dialog outside the app, so it can be opened from anywhere. */
 function openDialog(options: DialogOptions): Promise<boolean> {
+  return openModal(false, (close) => (
+    <Stack gap={12}>
+      <Heading id={MODAL_TITLE_ID} size="medium">
+        {options.title}
+      </Heading>
+      {options.message && <Muted style={{ "font-size": "inherit" }}>{options.message}</Muted>}
+      <Row gap={10} style={{ "justify-content": "flex-end", "margin-top": "8px" }}>
+        <Show when={options.cancelLabel}>
+          {(label) => (
+            <Button variant="ghost" autofocus={options.danger} onClick={() => close(false)}>
+              {label()}
+            </Button>
+          )}
+        </Show>
+        <Button
+          variant={options.danger ? "danger" : "start"}
+          autofocus={!options.danger}
+          onClick={() => close(true)}
+        >
+          {options.confirmLabel}
+        </Button>
+      </Row>
+    </Stack>
+  ));
+}
+
+/** The id the modal's heading carries, so the modal is announced by its title. */
+export const MODAL_TITLE_ID = "modal-title";
+
+/**
+ * Shows `content` in a modal dialog, rendered outside the app so it can be opened from anywhere.
+ * Resolves to what the content passes to `close`; Escape and a click on the backdrop resolve
+ * to `dismissed`.
+ */
+export function openModal<T>(
+  dismissed: T,
+  content: (close: (value: T) => void) => JSX.Element,
+  width = 440,
+): Promise<T> {
   return new Promise((resolve) => {
     const host = document.createElement("div");
     document.body.append(host);
+    let result = dismissed;
+    let dialog!: HTMLDialogElement;
+    const close = (value: T) => {
+      result = value;
+      dialog.close();
+    };
     const dispose = render(
       () => (
-        <Dialog
-          {...options}
-          onClose={(confirmed) => {
+        <ModalFrame
+          width={width}
+          ref={(element) => (dialog = element)}
+          onClose={() => {
             dispose();
             host.remove();
-            resolve(confirmed);
+            resolve(result);
           }}
-        />
+        >
+          {content(close)}
+        </ModalFrame>
       ),
       host,
     );
   });
 }
 
-function Dialog(props: DialogOptions & { onClose: (confirmed: boolean) => void }) {
+function ModalFrame(props: {
+  width: number;
+  ref: (element: HTMLDialogElement) => void;
+  onClose: () => void;
+  children: JSX.Element;
+}) {
   let dialog!: HTMLDialogElement;
+  let pressedOnBackdrop = false;
   onSettled(() => dialog.showModal());
   return (
     <dialog
-      ref={(element) => (dialog = element)}
-      aria-labelledby="dialog-title"
-      onClose={() => props.onClose(dialog.returnValue === "confirm")}
+      ref={(element) => {
+        dialog = element;
+        props.ref(element);
+      }}
+      aria-labelledby={MODAL_TITLE_ID}
+      onClose={() => props.onClose()}
+      onPointerDown={(event) => {
+        pressedOnBackdrop = event.target === dialog;
+      }}
       onClick={(event) => {
-        // A click on the dialog element itself, not its content, landed on the backdrop.
-        if (event.target === dialog) dialog.close();
+        // The dialog has no padding and its content fills it, so a press and release on the
+        // dialog element itself landed on the backdrop. Requiring both keeps a text selection
+        // that ends outside the box from closing it.
+        if (pressedOnBackdrop && event.target === dialog) dialog.close();
+        pressedOnBackdrop = false;
       }}
       style={{
-        width: "min(calc(100% - 32px), 440px)",
-        padding: 0,
+        width: `min(calc(100% - 32px), ${props.width}px)`,
+        padding: "0",
         border: `1px solid ${color.line}`,
         "border-radius": radius.panel,
         background: color.panel,
@@ -99,31 +161,7 @@ function Dialog(props: DialogOptions & { onClose: (confirmed: boolean) => void }
         "box-shadow": "0 24px 64px rgb(0 0 0 / 0.5)",
       }}
     >
-      <form
-        method="dialog"
-        style={{ display: "flex", "flex-direction": "column", gap: "12px", padding: "24px" }}
-      >
-        <Heading id="dialog-title" size="medium">
-          {props.title}
-        </Heading>
-        {props.message && <Muted style={{ "font-size": "inherit" }}>{props.message}</Muted>}
-        <Row gap={10} style={{ "justify-content": "flex-end", "margin-top": "8px" }}>
-          <Show when={props.cancelLabel}>
-            {(label) => (
-              <Button variant="ghost" value="cancel" autofocus={props.danger}>
-                {label()}
-              </Button>
-            )}
-          </Show>
-          <Button
-            variant={props.danger ? "danger" : "start"}
-            value="confirm"
-            autofocus={!props.danger}
-          >
-            {props.confirmLabel}
-          </Button>
-        </Row>
-      </form>
+      <div style={{ padding: "24px" }}>{props.children}</div>
     </dialog>
   );
 }
