@@ -4,15 +4,18 @@ import { Board } from "../shared/Board";
 import { createNow } from "../shared/now";
 import type { GameState } from "../shared/state";
 import { createBroadcastChannelTransport } from "../shared/transport";
-import "../shared/base.css";
-import "./anzeigetafel.css";
+import { boardPalette, Stack } from "../ui";
 
 /** How often the Anzeigetafel tells the Regie it is still there. */
 const ANNOUNCE_INTERVAL_MS = 2000;
 
+/** Before the Regie publishes, the page wears the board's dark look. */
+const palette = boardPalette.dark;
+
 function Anzeigetafel() {
   const [state, setState] = createSignal<GameState | null>(null);
   const [cursorIdle, setCursorIdle] = createSignal(false);
+  const [fullscreen, setFullscreen] = createSignal(false);
   const now = createNow();
 
   onSettled(() => {
@@ -30,10 +33,14 @@ function Anzeigetafel() {
     window.addEventListener("pointermove", onPointerMove);
     onPointerMove();
 
+    const onFullscreenChange = () => setFullscreen(document.fullscreenElement !== null);
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+
     return () => {
       clearInterval(announcer);
       clearTimeout(idleTimer);
       window.removeEventListener("pointermove", onPointerMove);
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
       unsubscribe();
       transport.close();
     };
@@ -46,21 +53,52 @@ function Anzeigetafel() {
 
   return (
     <main
-      class={["anzeigetafel", { "anzeigetafel--idle": cursorIdle() }]}
       onDblClick={toggleFullscreen}
+      style={{
+        position: "relative",
+        width: "100vw",
+        height: "100vh",
+        overflow: "hidden",
+        background: palette.bg,
+        "user-select": "none",
+        cursor: cursorIdle() ? "none" : undefined,
+      }}
     >
       <Show
         when={state()}
         fallback={
-          <div class="anzeigetafel__waiting">
-            <div class="anzeigetafel__waiting-title">Anzeigetafel</div>
-            <div class="anzeigetafel__waiting-text">Warte auf die Regie …</div>
-          </div>
+          <Stack
+            gap="1.5vmin"
+            style={{
+              height: "100%",
+              "justify-content": "center",
+              "align-items": "center",
+              "text-align": "center",
+              color: palette.muted,
+            }}
+          >
+            <div style={{ "font-size": "6vmin", "font-weight": 800, color: palette.fg }}>
+              Anzeigetafel
+            </div>
+            <div style={{ "font-size": "2.5vmin" }}>Warte auf die Regie …</div>
+          </Stack>
         }
       >
         {(current) => <Board state={current()} now={now()} />}
       </Show>
-      <div class="anzeigetafel__hint">Doppelklick für Vollbild</div>
+      <div
+        style={{
+          position: "absolute",
+          right: "1.5vmin",
+          bottom: "1.5vmin",
+          color: "#5d636c",
+          "font-size": "1.4vmin",
+          opacity: cursorIdle() || fullscreen() ? 0 : 1,
+          transition: "opacity 0.4s",
+        }}
+      >
+        Doppelklick für Vollbild
+      </div>
     </main>
   );
 }

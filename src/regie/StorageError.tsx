@@ -1,4 +1,6 @@
 import { For } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { Button, color, Heading, Muted, Page, Panel, Row, Warning } from "../ui";
 
 interface BrowserApi {
   name: string;
@@ -54,45 +56,73 @@ export function StorageError(props: { error: unknown }) {
   };
 
   return (
-    <div class="regie">
-      <header class="topbar">
-        <h1 class="topbar__title">Regie</h1>
-      </header>
-      <section class="panel failure">
-        <h2 class="panel__title">Der Browser lässt die Regie nichts speichern</h2>
-        <p class="muted">
+    <Page
+      header={
+        <Heading as="h1" size="medium">
+          Regie
+        </Heading>
+      }
+    >
+      <Panel
+        title="Der Browser lässt die Regie nichts speichern"
+        gap={14}
+        style={{
+          "justify-self": "center",
+          "align-self": "start",
+          width: "min(100%, 560px)",
+          "margin-top": "8vh",
+          padding: "28px",
+        }}
+      >
+        <Muted>
           Die Regie hält das Projekt im Speicher des Browsers, damit es ein Neuladen übersteht. Auf
           diesen Speicher kommt sie gerade nicht zu, deshalb startet sie nicht.
-        </p>
-        <p class="message message--error">{detail()}</p>
+        </Muted>
+        <Warning>{detail()}</Warning>
 
-        <h3 class="failure__title">So klappt es meist</h3>
-        <ul class="failure__list">
+        <Heading as="h3" size="small" style={{ "margin-top": "8px" }}>
+          So klappt es meist
+        </Heading>
+        <ul style={{ margin: 0, "padding-left": "20px", "font-size": "14px", "line-height": 1.6 }}>
           <li>Öffne die Regie in einem normalen Fenster statt in einem privaten.</li>
           <li>Erlaube dieser Seite in den Browser-Einstellungen, Daten zu speichern.</li>
           <li>Versuche es in einem anderen, aktuellen Browser, z. B. Firefox, Chrome oder Edge.</li>
         </ul>
-        <div class="button-row">
-          <button class="btn" onClick={() => location.reload()}>
-            Neu laden
-          </button>
-        </div>
+        <Row>
+          <Button onClick={() => location.reload()}>Neu laden</Button>
+        </Row>
 
-        <h3 class="failure__title">Was dieser Browser kann</h3>
-        <table class="failure__apis">
+        <Heading as="h3" size="small" style={{ "margin-top": "8px" }}>
+          Was dieser Browser kann
+        </Heading>
+        <table style={{ "border-collapse": "collapse", "font-size": "14px" }}>
           <tbody>
             <For each={APIS}>
               {(api) => (
                 <tr>
-                  <td>{api.name}</td>
-                  <td class="muted">{api.purpose}</td>
-                  <td>{status(api)}</td>
+                  <Cell>{api.name}</Cell>
+                  <Cell style={{ color: color.muted }}>{api.purpose}</Cell>
+                  <Cell>{status(api)}</Cell>
                 </tr>
               )}
             </For>
           </tbody>
         </table>
-      </section>
-    </div>
+      </Panel>
+    </Page>
+  );
+}
+
+function Cell(props: { style?: JSX.CSSProperties; children: string }) {
+  return (
+    <td
+      style={{
+        padding: "6px 12px 6px 0",
+        "border-bottom": `1px solid ${color.line}`,
+        ...props.style,
+      }}
+    >
+      {props.children}
+    </td>
   );
 }

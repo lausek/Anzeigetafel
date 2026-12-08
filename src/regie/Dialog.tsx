@@ -1,5 +1,6 @@
 import { onSettled, Show } from "solid-js";
 import { render } from "@solidjs/web";
+import { Button, color, Heading, Muted, radius, Row } from "../ui";
 import { ProjectFormatError } from "./project";
 
 export interface ConfirmOptions {
@@ -82,35 +83,46 @@ function Dialog(props: DialogOptions & { onClose: (confirmed: boolean) => void }
   return (
     <dialog
       ref={(element) => (dialog = element)}
-      class="dialog"
       aria-labelledby="dialog-title"
       onClose={() => props.onClose(dialog.returnValue === "confirm")}
       onClick={(event) => {
         // A click on the dialog element itself, not its content, landed on the backdrop.
         if (event.target === dialog) dialog.close();
       }}
+      style={{
+        width: "min(calc(100% - 32px), 440px)",
+        padding: 0,
+        border: `1px solid ${color.line}`,
+        "border-radius": radius.panel,
+        background: color.panel,
+        color: color.fg,
+        "box-shadow": "0 24px 64px rgb(0 0 0 / 0.5)",
+      }}
     >
-      <form method="dialog" class="dialog__body">
-        <h2 id="dialog-title" class="dialog__title">
+      <form
+        method="dialog"
+        style={{ display: "flex", "flex-direction": "column", gap: "12px", padding: "24px" }}
+      >
+        <Heading id="dialog-title" size="medium">
           {props.title}
-        </h2>
-        {props.message && <p class="dialog__message">{props.message}</p>}
-        <div class="dialog__buttons">
+        </Heading>
+        {props.message && <Muted style={{ "font-size": "inherit" }}>{props.message}</Muted>}
+        <Row gap={10} style={{ "justify-content": "flex-end", "margin-top": "8px" }}>
           <Show when={props.cancelLabel}>
             {(label) => (
-              <button class="btn btn--ghost" value="cancel" autofocus={props.danger}>
+              <Button variant="ghost" value="cancel" autofocus={props.danger}>
                 {label()}
-              </button>
+              </Button>
             )}
           </Show>
-          <button
-            class={["btn", props.danger ? "btn--danger" : "btn--start"]}
+          <Button
+            variant={props.danger ? "danger" : "start"}
             value="confirm"
             autofocus={!props.danger}
           >
             {props.confirmLabel}
-          </button>
-        </div>
+          </Button>
+        </Row>
       </form>
     </dialog>
   );

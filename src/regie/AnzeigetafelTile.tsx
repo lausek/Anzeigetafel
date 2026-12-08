@@ -4,6 +4,7 @@ import { Board } from "../shared/Board";
 import type { GameState, Look } from "../shared/state";
 import type { Game } from "./game";
 import { DEMO_PLAN } from "./plan";
+import { color, Field, Panel, radius, Segmented, Slider } from "../ui";
 
 /**
  * The Anzeigetafel as one tile: a preview of the board and how it looks. On the Live page it
@@ -21,64 +22,73 @@ export function AnzeigetafelTile(props: {
 }) {
   const look = () => props.game.state().look;
   return (
-    <section class="panel settings">
-      <div class="panel__head">
-        <h2 class="panel__title">Anzeigetafel</h2>
+    <Panel
+      title="Anzeigetafel"
+      gap={14}
+      actions={
         <Show when={props.status}>
-          <span class="muted">{props.status}</span>
+          <span style={{ color: color.muted, "font-size": "14px" }}>{props.status}</span>
         </Show>
-      </div>
-
-      <div class="preview">
+      }
+    >
+      <div
+        style={{
+          position: "relative",
+          "aspect-ratio": "16 / 9",
+          border: `1px solid ${color.line}`,
+          "border-radius": radius.small,
+          overflow: "hidden",
+        }}
+      >
         <Board state={props.state} now={props.now} />
         <Show when={props.overlay}>
-          <div class="preview__overlay">{props.overlay}</div>
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              display: "grid",
+              "place-items": "center",
+              background: "rgb(15 18 23 / 0.7)",
+            }}
+          >
+            {props.overlay}
+          </div>
         </Show>
       </div>
 
-      <div class="field">
-        Farben
-        <div class="segmented">
-          <button
-            class={{ active: look().theme === "dark" }}
-            onClick={() => props.game.setLook({ theme: "dark" })}
-          >
-            Weiß auf Schwarz
-          </button>
-          <button
-            class={{ active: look().theme === "light" }}
-            onClick={() => props.game.setLook({ theme: "light" })}
-          >
-            Schwarz auf Weiß
-          </button>
-        </div>
-      </div>
-
-      <label class="field">
-        Größe Teams und Tore
-        <input
-          type="range"
+      <Field label="Farben" as="div">
+        <Segmented
+          options={THEMES}
+          value={look().theme}
+          onChange={(theme) => props.game.setLook({ theme })}
+        />
+      </Field>
+      <Field label="Größe Teams und Tore">
+        <Slider
           min="0.6"
           max="1.4"
           step="0.05"
           value={look().teamScale}
           onInput={(e) => props.game.setLook({ teamScale: e.currentTarget.valueAsNumber })}
         />
-      </label>
-      <label class="field">
-        Größe Uhr
-        <input
-          type="range"
+      </Field>
+      <Field label="Größe Uhr">
+        <Slider
           min="0.6"
           max="1.4"
           step="0.05"
           value={look().clockScale}
           onInput={(e) => props.game.setLook({ clockScale: e.currentTarget.valueAsNumber })}
         />
-      </label>
-    </section>
+      </Field>
+    </Panel>
   );
 }
+
+const THEMES = [
+  { value: "dark", label: "Weiß auf Schwarz" },
+  { value: "light", label: "Schwarz auf Weiß" },
+] as const satisfies readonly { value: Look["theme"]; label: string }[];
 
 /**
  * A match from the demo, so the look can be judged before the project has a plan.
