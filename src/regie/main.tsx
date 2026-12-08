@@ -468,20 +468,38 @@ function LiveMatch(props: { game: Game; now: number }) {
           <div style={{ ...BIG_NUMBER, "font-size": "clamp(56px, 6vw, 96px)", color: timeColor() }}>
             {formatClock(remainingMs(clock(), props.now))}
           </div>
-          <Button
-            variant={clock().phase === "running" ? "pause" : "start"}
-            size="big"
-            style={{ "min-width": "200px" }}
-            disabled={clock().phase === "over"}
-            onClick={() => props.game.toggle()}
+          <Show
+            when={clock().phase === "over"}
+            fallback={
+              <>
+                <Button
+                  variant={clock().phase === "running" ? "pause" : "start"}
+                  size="big"
+                  style={{ "min-width": "200px" }}
+                  onClick={() => props.game.toggle()}
+                >
+                  {clock().phase === "running"
+                    ? "Pause"
+                    : clock().phase === "paused"
+                      ? "Weiter"
+                      : "Anpfiff"}
+                </Button>
+                <div style={{ "font-size": "13px", color: color.muted }}>
+                  Leertaste: Anpfiff / Pause
+                </div>
+              </>
+            }
           >
-            {clock().phase === "running"
-              ? "Pause"
-              : clock().phase === "paused"
-                ? "Weiter"
-                : "Anpfiff"}
-          </Button>
-          <div style={{ "font-size": "13px", color: color.muted }}>Leertaste: Anpfiff / Pause</div>
+            <Button
+              size="big"
+              style={{ "min-width": "200px" }}
+              disabled={!props.game.hasNextMatch()}
+              title={props.game.hasNextMatch() ? "" : "Das war das letzte Spiel des Plans."}
+              onClick={() => props.game.nextMatch()}
+            >
+              Nächstes Spiel
+            </Button>
+          </Show>
           {/* Kept well away from Anpfiff, so it is not hit by accident. */}
           <Button
             variant="ghost"
