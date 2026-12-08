@@ -1,7 +1,7 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "fflate";
 import type { Look } from "../shared/state";
 import type { PlannedMatch } from "./game";
-import { DEMO_PLAN, formatPlan, parsePlan } from "./plan";
+import { DEMO_PLAN, formatPlan, parsePlan, withPlanGroups } from "./plan";
 
 export type SoundKind = "goal" | "ending" | "over";
 
@@ -17,8 +17,8 @@ export interface SoundFile {
  * extension `.anzeigetafel` (earlier versions saved `.zip`, which still loads):
  *
  *     manifest.json         `{ "version": 1 }`, the file format's version (see `PROJECT_VERSION`)
- *     plan.csv              one match per line, `Team1;Team2`
- *     settings.json         current match, times and look (optional, see `Settings`)
+ *     plan.csv              one match per line, `Team1;Team2`, optionally `;Gruppe` (see `parsePlan`)
+ *     settings.json         current match, groups, times and look (optional, see `Settings`)
  *     sounds/goal/*         one is picked at random when a goal is scored
  *     sounds/ending/*       one is picked at random when the match is ending soon
  *     sounds/over/*         one is picked at random when the match is over
@@ -34,6 +34,11 @@ export interface Project extends Settings {
 export interface Settings {
   /** Index of the match on the board. Equal to the plan's length for a match beyond the plan. */
   current: number;
+  /**
+   * The groups a match can be assigned to, in display order. Empty for a tournament without
+   * groups, which is the default: then nothing about groups shows up.
+   */
+  groups: string[];
   timing: Timing;
   look: Look;
 }
@@ -52,6 +57,7 @@ export function emptyProject(name = "Neues Projekt"): Project {
     plan: [],
     sounds: { goal: [], ending: [], over: [] },
     current: 0,
+    groups: [],
     timing: { durationMs: 10 * MINUTE, endingSoonMs: MINUTE },
     look: { theme: "dark", teamScale: 1, clockScale: 1 },
   };
@@ -80,8 +86,8 @@ interface Manifest {
 }
 
 export async function exportProject(project: Project): Promise<Blob> {
-  const { current, timing, look } = project;
-  const settings: Settings = { current, timing, look };
+  const { current, groups, timing, look } = project;
+  const settings: Settings = { current, groups, timing, look };
   const manifest: Manifest = { version: PROJECT_VERSION };
   const files: Zippable = {
     "manifest.json": strToU8(JSON.stringify(manifest, null, 2)),
@@ -132,6 +138,7 @@ export async function importProject(file: File): Promise<Project> {
   if (settingsPath) {
     Object.assign(project, parseSettings(strFromU8(entries[settingsPath]!), project.plan.length));
   }
+  project.groups = withPlanGroups(project.groups, project.plan);
   for (const path of paths) {
     const match = /(?:^|\/)sounds\/(goal|ending|over)\/([^/]+)$/i.exec(path);
     if (!match) continue;
@@ -173,8 +180,16 @@ function parseSettings(text: string, planLength: number): Settings {
   } catch {
     throw invalid;
   }
-  const { current, timing, look }: Partial<Settings> = settings ?? {};
+  // Files from before groups have none.
+  const { current, groups = [], timing, look }: Partial<Settings> = settings ?? {};
   if (!isNumber(current, 0) || !Number.isInteger(current) || current > planLength) throw invalid;
+  // A semicolon or line break would corrupt the group column of plan.csv.
+  if (
+    !Array.isArray(groups) ||
+    !groups.every((g) => typeof g === "string" && g.trim() && !/[;\r\n]/.test(g))
+  ) {
+    throw invalid;
+  }
   if (!timing || !isNumber(timing.durationMs, 1) || !isNumber(timing.endingSoonMs, 0)) {
     throw invalid;
   }
@@ -188,6 +203,7 @@ function parseSettings(text: string, planLength: number): Settings {
   }
   return {
     current,
+    groups: groups.map((g) => g.trim()),
     timing: { durationMs: timing.durationMs, endingSoonMs: timing.endingSoonMs },
     look: { theme: look.theme, teamScale: look.teamScale, clockScale: look.clockScale },
   };

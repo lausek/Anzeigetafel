@@ -24,7 +24,7 @@ A frontend-only scoreboard for football tournaments, opened in two windows on th
 - **Anzeigetafel**: the scoreboard on the projector. It only renders the state the Regie publishes.
 
 A **project** is a zip saved as `.anzeigetafel` (older `.zip` files still load) with a
-`manifest.json` holding the format version, the game plan (`plan.csv`, `Team1;Team2` per line)
+`manifest.json` holding the format version, the game plan (`plan.csv`, `Team1;Team2` per line, optionally `;Gruppe`)
 and the sound files. Raise the version only for changes an older Regie would read wrong.
 The Regie always publishes the full state through a `StateTransport` (BroadcastChannel for now).
 The countdown is sent as an end timestamp and the Anzeigetafel renders the clock itself.

@@ -12,6 +12,8 @@ export interface Score {
 
 /** A match of the game plan. Once it has been played, it carries its result. */
 export interface PlannedMatch extends Match {
+  /** The group the match belongs to, e.g. "A". Optional: most plans have no groups. */
+  group?: string;
   result?: Score;
 }
 

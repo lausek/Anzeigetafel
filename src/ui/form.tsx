@@ -37,26 +37,33 @@ export function TextInput(
   },
 ) {
   const rest = omit(props, "bare", "style");
-  return (
-    <input
-      {...rest}
-      class="ui-input"
-      style={{
-        "--ui-border": props.bare ? "transparent" : color.line,
-        "--ui-border-hover": color.line,
-        "--ui-bg": props.bare ? "transparent" : color.bg,
-        "--ui-bg-hover": color.bg,
-        padding: "8px 10px",
-        "border-width": "1px",
-        "border-style": "solid",
-        "border-radius": radius.control,
-        "font-size": "15px",
-        color: color.fg,
-        ...(props.bare && { outline: "none" }),
-        ...props.style,
-      }}
-    />
-  );
+  return <input {...rest} class="ui-input" style={{ ...inputStyle(props.bare), ...props.style }} />;
+}
+
+/** A dropdown that looks like a `TextInput`, for picking one of many options. */
+export function Select(
+  props: Omit<JSX.SelectHTMLAttributes<HTMLSelectElement>, "style"> & {
+    style?: JSX.CSSProperties;
+  },
+) {
+  const rest = omit(props, "style");
+  return <select {...rest} class="ui-input" style={{ ...inputStyle(false), ...props.style }} />;
+}
+
+function inputStyle(bare = false): JSX.CSSProperties {
+  return {
+    "--ui-border": bare ? "transparent" : color.line,
+    "--ui-border-hover": color.line,
+    "--ui-bg": bare ? "transparent" : color.bg,
+    "--ui-bg-hover": color.bg,
+    padding: "8px 10px",
+    "border-width": "1px",
+    "border-style": "solid",
+    "border-radius": radius.control,
+    "font-size": "15px",
+    color: color.fg,
+    ...(bare && { outline: "none" }),
+  };
 }
 
 export function Slider(

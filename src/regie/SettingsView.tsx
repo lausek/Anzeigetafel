@@ -16,7 +16,9 @@ import {
   Field,
   Muted,
   Panel,
+  radius,
   Row,
+  Select,
   Stack,
   TextButton,
   TextInput,
@@ -24,7 +26,7 @@ import {
 import { alertDialog, confirmDialog, confirmReplace, importErrorMessage } from "./Dialog";
 import type { Game } from "./game";
 import { AnzeigetafelTile, demoState } from "./AnzeigetafelTile";
-import { parsePlan } from "./plan";
+import { parsePlan, withPlanGroups } from "./plan";
 import {
   decodeText,
   emptyProject,
@@ -54,6 +56,9 @@ const PLAY_BUILT_IN: Record<SoundKind, () => void> = {
   over: playGameOver,
 };
 
+/** Names for new groups, in the order they are added. */
+const GROUP_NAMES = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+
 /** How long the save button shows its check mark after the project was saved. */
 const SAVED_MARK_MS = 3000;
 
@@ -66,6 +71,10 @@ export function SettingsView(props: {
   game: Game;
 }) {
   const [saved, setSaved] = createSignal(false);
+  /** Groups are opt-in: without any defined, nothing about them shows up. */
+  const hasGroups = () => props.project.groups.length > 0;
+  /** The next free letter for a new group, or undefined once all are taken. */
+  const nextGroup = () => GROUP_NAMES.find((name) => !props.project.groups.includes(name));
   let savedTimer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(savedTimer));
 
@@ -137,8 +146,37 @@ export function SettingsView(props: {
     }
     props.setProject((s) => {
       s.plan = plan;
+      s.groups = withPlanGroups(s.groups, plan);
     });
     props.game.loadMatch(0);
+  };
+
+  const addGroup = () => {
+    const name = nextGroup();
+    if (!name) return;
+    props.setProject((s) => {
+      s.groups.push(name);
+    });
+  };
+
+  const removeGroup = async (name: string) => {
+    const used = props.project.plan.filter((match) => match.group === name).length;
+    if (
+      used > 0 &&
+      !(await confirmDialog({
+        title: `Gruppe ${name} entfernen?`,
+        message:
+          used === 1 ? "Ein Spiel verliert seine Gruppe." : `${used} Spiele verlieren ihre Gruppe.`,
+        confirmLabel: "Entfernen",
+        danger: true,
+      }))
+    ) {
+      return;
+    }
+    props.setProject((s) => {
+      s.groups.splice(s.groups.indexOf(name), 1);
+      for (const match of s.plan) if (match.group === name) delete match.group;
+    });
   };
 
   const addSounds = async (kind: SoundKind) => {
@@ -153,18 +191,36 @@ export function SettingsView(props: {
       <Panel
         title="Spielplan"
         actions={
-          <Button variant="ghost" onClick={importCsv}>
-            CSV einlesen
-          </Button>
+          <Row>
+            <Show when={!hasGroups()}>
+              <Button variant="ghost" onClick={addGroup}>
+                Gruppen anlegen
+              </Button>
+            </Show>
+            <Button variant="ghost" onClick={importCsv}>
+              CSV einlesen
+            </Button>
+          </Row>
         }
         style={{ "align-items": "flex-start", "min-height": 0, "overflow-y": "auto" }}
       >
+        <Show when={hasGroups()}>
+          <Row gap={6} style={{ "align-self": "stretch" }}>
+            <Muted>Gruppen:</Muted>
+            <For each={props.project.groups}>
+              {(name) => <GroupChip name={name} onRemove={() => removeGroup(name)} />}
+            </For>
+            <Button variant="ghost" size="small" disabled={!nextGroup()} onClick={addGroup}>
+              + Gruppe
+            </Button>
+          </Row>
+        </Show>
         <Show
           when={props.project.plan.length > 0}
           fallback={
             <Muted>
               Noch keine Spiele. Füge Spiele hinzu oder lies einen Spielplan aus einer CSV-Datei ein
-              (eine Zeile pro Spiel, Team1;Team2).
+              (eine Zeile pro Spiel, Team1;Team2, optional mit Gruppe: Team1;Team2;A).
             </Muted>
           }
         >
@@ -184,7 +240,9 @@ export function SettingsView(props: {
                 <li
                   style={{
                     display: "grid",
-                    "grid-template-columns": "2em minmax(0, 1fr) auto minmax(0, 1fr) auto",
+                    "grid-template-columns": hasGroups()
+                      ? "2em 5em minmax(0, 1fr) auto minmax(0, 1fr) auto"
+                      : "2em minmax(0, 1fr) auto minmax(0, 1fr) auto",
                     "align-items": "center",
                     gap: "10px",
                   }}
@@ -198,6 +256,24 @@ export function SettingsView(props: {
                   >
                     {index + 1}
                   </span>
+                  <Show when={hasGroups()}>
+                    <Select
+                      aria-label={`Spiel ${index + 1}, Gruppe`}
+                      value={match().group ?? ""}
+                      onChange={(e) => {
+                        const value = e.currentTarget.value;
+                        props.setProject((s) => {
+                          if (value) s.plan[index]!.group = value;
+                          else delete s.plan[index]!.group;
+                        });
+                      }}
+                    >
+                      <option value="">–</option>
+                      <For each={props.project.groups}>
+                        {(name) => <option value={name}>{name}</option>}
+                      </For>
+                    </Select>
+                  </Show>
                   <TextInput
                     aria-label={`Spiel ${index + 1}, Heim`}
                     placeholder="Heim"
@@ -409,4 +485,32 @@ function atLeast(min: number, input: HTMLInputElement): number {
   const value = Number.isNaN(input.valueAsNumber) ? min : Math.max(min, input.valueAsNumber);
   input.valueAsNumber = value;
   return value;
+}
+
+/** A defined group, with a button to remove it. */
+function GroupChip(props: { name: string; onRemove: () => void }) {
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        "align-items": "center",
+        gap: "8px",
+        padding: "4px 10px 4px 12px",
+        border: `1px solid ${color.line}`,
+        "border-radius": radius.control,
+        background: color.panel2,
+        "font-size": "14px",
+        "font-weight": 600,
+      }}
+    >
+      {props.name}
+      <TextButton
+        aria-label={`Gruppe ${props.name} entfernen`}
+        title={`Gruppe ${props.name} entfernen`}
+        onClick={() => props.onRemove()}
+      >
+        ✕
+      </TextButton>
+    </span>
+  );
 }

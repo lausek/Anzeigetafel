@@ -1,4 +1,5 @@
 import type { ClockProgress } from "./game";
+import { withPlanGroups } from "./plan";
 import { emptyProject, type Project } from "./project";
 
 /**
@@ -43,10 +44,15 @@ export async function loadSession(): Promise<Session | null> {
   const project = await get<Partial<Project>>(PROJECT_KEY);
   if (!project) return null;
   return {
-    // Projects stored by earlier versions lack the newer fields.
-    project: { ...emptyProject(), ...project },
+    project: complete(project),
     clock: (await get<ClockProgress>(CLOCK_KEY)) ?? null,
   };
+}
+
+/** Projects stored by earlier versions lack the newer fields. */
+function complete(stored: Partial<Project>): Project {
+  const project = { ...emptyProject(), ...stored };
+  return { ...project, groups: withPlanGroups(project.groups, project.plan) };
 }
 
 export async function saveSession({ project, clock }: Session): Promise<void> {
