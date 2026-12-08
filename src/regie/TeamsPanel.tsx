@@ -44,8 +44,7 @@ export function TeamsPanel(props: { project: Store<Project>; setProject: StoreSe
   /** The group with the fewest teams, for a new team, so the groups fill up evenly. */
   const emptiestGroup = (teams: readonly TeamEntry[], groups: readonly string[]) =>
     groups.reduce<string | undefined>((emptiest, group) => {
-      const size = (name: string | undefined) =>
-        teams.filter((team) => team.group === name).length;
+      const size = (name: string | undefined) => teams.filter((team) => team.group === name).length;
       return emptiest === undefined || size(group) < size(emptiest) ? group : emptiest;
     }, undefined);
 
