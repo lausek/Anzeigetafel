@@ -276,7 +276,7 @@ export function createGame(
         p.overtime = true;
       });
       updateMatch((match) => {
-        match.result ??= { home: 0, away: 0 };
+        markPlayed(match);
       });
     },
     /** Drops the current match's penalties, e.g. after it was sent to penalties by mistake. */
@@ -294,7 +294,7 @@ export function createGame(
       if (isShootout()) return;
       endClock();
       updateMatch((match) => {
-        match.result ??= { home: 0, away: 0 };
+        markPlayed(match);
         match.penalties ??= { home: 0, away: 0 };
       });
     },
