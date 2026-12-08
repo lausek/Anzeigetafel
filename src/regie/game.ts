@@ -143,6 +143,8 @@ export function createGame(
     setProject((s) => {
       s.plan.splice(index, 1);
       if (index < s.current) s.current--;
+      // Breaks keep their place between the matches around them.
+      for (const b of s.breaks) if (b.after > index) b.after--;
     });
     if (isCurrent) resetClock();
   };

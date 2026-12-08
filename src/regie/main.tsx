@@ -26,7 +26,8 @@ import {
   type Project,
 } from "./project";
 import { SettingsView } from "./SettingsView";
-import { plannedStarts } from "./schedule";
+import { planEntries, type PlannedBreak } from "./entries";
+import { plannedStarts, type Schedule } from "./schedule";
 import { crestOf, type Crests } from "./crests";
 import { computeTables, goalDifference, type Standing } from "./standings";
 import { setSoundLibrary } from "./sounds";
@@ -157,6 +158,7 @@ function Regie(props: { saved: Session | null }) {
       s.current = next.current;
       s.groups = next.groups;
       s.teams = next.teams;
+      s.breaks = next.breaks;
       s.disabledSounds = next.disabledSounds;
       // Settings change leaf by leaf, so only what actually differs re-renders.
       Object.assign(s.timing, next.timing);
@@ -252,7 +254,8 @@ function Regie(props: { saved: Session | null }) {
             <LiveMatch game={game} now={now()} />
             <PlanTile
               plan={project.plan}
-              starts={plannedStarts(project.timing, project.plan.length)}
+              breaks={project.breaks}
+              starts={plannedStarts(project.timing, project.plan.length, project.breaks)}
               groups={project.groups}
               crests={project.crests}
               current={game.current()}
@@ -558,8 +561,9 @@ const PLAN_VIEWS = [
 /** The whole tournament at a glance: the game plan, or the table it adds up to so far. */
 function PlanTile(props: {
   plan: PlannedMatch[];
-  /** When each match starts, if the tournament has a start time. */
-  starts: string[] | null;
+  breaks: PlannedBreak[];
+  /** When each match and break starts, if the tournament has a start time. */
+  starts: Schedule | null;
   groups: string[];
   crests: Crests;
   current: number;
@@ -600,6 +604,7 @@ function PlanTile(props: {
           >
             <PlanTable
               plan={props.plan}
+              breaks={props.breaks}
               starts={props.starts}
               current={props.current}
               phase={props.phase}
@@ -615,7 +620,8 @@ function PlanTile(props: {
 /** What was played, what runs, what is next. */
 function PlanTable(props: {
   plan: PlannedMatch[];
-  starts: string[] | null;
+  breaks: PlannedBreak[];
+  starts: Schedule | null;
   current: number;
   phase: Phase;
   onSelect: (index: number) => void;
@@ -627,7 +633,8 @@ function PlanTable(props: {
     return "";
   };
 
-  const last = () => props.plan.length - 1;
+  const entries = createMemo(() => planEntries(props.plan.length, props.breaks));
+  const last = () => entries().length - 1;
   const hasGroups = () => props.plan.some((match) => match.group);
   return (
     <table style={TABLE}>
@@ -647,50 +654,73 @@ function PlanTable(props: {
         </tr>
       </thead>
       <tbody>
-        <For each={props.plan} keyed={false}>
-          {(match, index) => {
-            const isCurrent = () => index === props.current;
-            const isDone = () => !isCurrent() && !!match().result;
+        <For each={entries()} keyed={false}>
+          {(entry, position) => {
+            const index = () => entry().index;
+            const match = () => props.plan[index()]!;
+            const isCurrent = () => entry().kind === "match" && index() === props.current;
+            const isDone = () =>
+              entry().kind === "match" && !isCurrent() && !!props.plan[index()]?.result;
             const td = (style?: JSX.CSSProperties): JSX.CSSProperties => ({
               ...CELL,
-              "border-bottom": index === last() ? 0 : `1px solid ${color.line}`,
+              "border-bottom": position === last() ? 0 : `1px solid ${color.line}`,
               background: isCurrent() ? color.panel2 : undefined,
               color: isDone() ? color.muted : undefined,
               ...style,
             });
+            const minutes = () => (props.breaks[index()]?.durationMs ?? 0) / 60_000;
             return (
-              <tr>
-                <td style={td(COLUMN.number)}>{index + 1}</td>
-                <Show when={props.starts}>
-                  {(starts) => <td style={td(COLUMN.time)}>{starts()[index]}</td>}
-                </Show>
-                <Show when={hasGroups()}>
-                  <td style={td()}>{match().group}</td>
-                </Show>
-                <td style={td()}>
-                  {match().home}{" "}
-                  <span style={{ color: color.muted, "font-size": "14px" }}>vs.</span>{" "}
-                  {match().away}
-                </td>
-                <td style={td({ ...COLUMN.score, color: undefined })}>
-                  {match().result ? `${match().result!.home} : ${match().result!.away}` : ""}
-                </td>
-                <td
-                  style={td({
-                    ...COLUMN.status,
-                    ...(isCurrent() && { color: color.fg, "font-weight": 600 }),
-                  })}
-                >
-                  {status(index, match())}
-                </td>
-                <td style={td(COLUMN.action)}>
-                  <Show when={!isCurrent()}>
-                    <TextButton underline onClick={() => props.onSelect(index)}>
-                      Laden
-                    </TextButton>
+              <Show
+                when={entry().kind === "match"}
+                fallback={
+                  <tr>
+                    <td style={td(COLUMN.number)} />
+                    <Show when={props.starts}>
+                      {(starts) => (
+                        <td style={td({ ...COLUMN.time, color: color.muted })}>
+                          {starts().breaks[index()]}
+                        </td>
+                      )}
+                    </Show>
+                    <td colspan={hasGroups() ? 5 : 4} style={td({ color: color.muted })}>
+                      Pause · {minutes()} Min.
+                    </td>
+                  </tr>
+                }
+              >
+                <tr>
+                  <td style={td(COLUMN.number)}>{index() + 1}</td>
+                  <Show when={props.starts}>
+                    {(starts) => <td style={td(COLUMN.time)}>{starts().matches[index()]}</td>}
                   </Show>
-                </td>
-              </tr>
+                  <Show when={hasGroups()}>
+                    <td style={td()}>{match().group}</td>
+                  </Show>
+                  <td style={td()}>
+                    {match().home}{" "}
+                    <span style={{ color: color.muted, "font-size": "14px" }}>vs.</span>{" "}
+                    {match().away}
+                  </td>
+                  <td style={td({ ...COLUMN.score, color: undefined })}>
+                    {match().result ? `${match().result!.home} : ${match().result!.away}` : ""}
+                  </td>
+                  <td
+                    style={td({
+                      ...COLUMN.status,
+                      ...(isCurrent() && { color: color.fg, "font-weight": 600 }),
+                    })}
+                  >
+                    {status(index(), match())}
+                  </td>
+                  <td style={td(COLUMN.action)}>
+                    <Show when={!isCurrent()}>
+                      <TextButton underline onClick={() => props.onSelect(index())}>
+                        Laden
+                      </TextButton>
+                    </Show>
+                  </td>
+                </tr>
+              </Show>
             );
           }}
         </For>
