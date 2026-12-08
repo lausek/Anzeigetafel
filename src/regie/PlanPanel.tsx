@@ -11,6 +11,7 @@ import {
   RemoveButton,
   TextButton,
   TextInput,
+  type Frame,
 } from "../ui";
 import { alertDialog, confirmDialog } from "./Dialog";
 import { pickFiles } from "./files";
@@ -52,7 +53,10 @@ export function PlanPanel(props: {
   project: Store<Project>;
   setProject: StoreSetter<Project>;
   game: Game;
+  /** Lays out the actions and the plan. A `Panel` by default. */
+  frame?: Frame;
 }) {
+  const Frame = props.frame ?? Panel;
   const hasGroups = () => props.project.groups.length > 0;
   /** Matches have names once there are finals, or someone named one in the CSV. */
   const hasNames = () => props.project.plan.some((match) => match.name);
@@ -171,7 +175,7 @@ export function PlanPanel(props: {
       .join(" ");
 
   return (
-    <Panel
+    <Frame
       actions={
         <Row>
           <Button variant="ghost" onClick={importCsv}>
@@ -294,7 +298,7 @@ export function PlanPanel(props: {
           + Pause hinzufügen
         </TextButton>
       </Row>
-    </Panel>
+    </Frame>
   );
 }
 

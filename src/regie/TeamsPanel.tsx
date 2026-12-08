@@ -11,6 +11,7 @@ import {
   Select,
   TextButton,
   TextInput,
+  type Frame,
 } from "../ui";
 import { bestFupaCrest } from "./crests";
 import { editCrest } from "./CrestSearch";
@@ -27,7 +28,10 @@ export function TeamsPanel(props: {
   project: Store<Project>;
   setProject: StoreSetter<Project>;
   looks: TeamLooks;
+  /** Lays out the actions and the list. A `Panel` by default. */
+  frame?: Frame;
 }) {
+  const Frame = props.frame ?? Panel;
   /** Groups are opt-in: without any defined, nothing about them shows up. */
   const hasGroups = () => props.project.groups.length > 0;
   /** The next free letter for a new group, or undefined once all are taken. */
@@ -224,7 +228,7 @@ export function TeamsPanel(props: {
   };
 
   return (
-    <Panel
+    <Frame
       actions={
         <Row gap={16}>
           {/* The groups live in the header, so creating them does not shift the list below. */}
@@ -369,7 +373,7 @@ export function TeamsPanel(props: {
         </ol>
       </Show>
       <AddTeams onAdd={addTeams} />
-    </Panel>
+    </Frame>
   );
 }
 

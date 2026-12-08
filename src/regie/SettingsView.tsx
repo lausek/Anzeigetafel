@@ -15,6 +15,7 @@ import {
   color,
   Columns,
   Field,
+  type Frame,
   Heading,
   Muted,
   Panel,
@@ -147,21 +148,21 @@ export function SettingsView(props: SettingsProps) {
       >
         <Stack gap={48} style={{ "padding-bottom": "80px" }}>
           <For each={STEPS}>
-            {(step, index) => (
-              <section
-                ref={(el) => (sections[step.key] = el)}
-                aria-labelledby={`step-${step.key}`}
-                style={{ display: "flex", "flex-direction": "column", gap: "12px" }}
-              >
-                <StepHeading
+            {(step, index) => {
+              const frame: Frame = (frameProps) => (
+                <StepFrame
+                  ref={(el) => (sections[step.key] = el)}
                   id={`step-${step.key}`}
                   number={index() + 1}
                   title={step.title}
                   purpose={step.purpose}
-                />
-                <StepContent {...props} step={step.key} />
-              </section>
-            )}
+                  actions={frameProps.actions}
+                >
+                  {frameProps.children}
+                </StepFrame>
+              );
+              return <StepContent {...props} step={step.key} frame={frame} />;
+            }}
           </For>
         </Stack>
       </div>
@@ -198,14 +199,36 @@ export function SettingsView(props: SettingsProps) {
 }
 
 /** A step's number and title, and what the step is for. */
-function StepHeading(props: { id: string; number: number; title: string; purpose: string }) {
+/**
+ * A step of the page: its number, title and purpose, with the step's actions beside them, and
+ * its content in a tile below. The title is the only one: the tile has none.
+ */
+function StepFrame(props: {
+  ref: (el: HTMLElement) => void;
+  id: string;
+  number: number;
+  title: string;
+  purpose: string;
+  actions?: JSX.Element;
+  children?: JSX.Element;
+}) {
   return (
-    <div>
-      <Heading id={props.id} size="medium">
-        <span style={{ color: color.muted }}>{props.number}</span> {props.title}
-      </Heading>
-      <Muted style={{ "margin-top": "4px" }}>{props.purpose}</Muted>
-    </div>
+    <section
+      ref={props.ref}
+      aria-labelledby={props.id}
+      style={{ display: "flex", "flex-direction": "column", gap: "12px" }}
+    >
+      <div style={{ display: "flex", "align-items": "flex-end", gap: "16px" }}>
+        <div style={{ flex: 1, "min-width": 0 }}>
+          <Heading id={props.id} size="medium">
+            <span style={{ color: color.muted }}>{props.number}</span> {props.title}
+          </Heading>
+          <Muted style={{ "margin-top": "4px" }}>{props.purpose}</Muted>
+        </div>
+        {props.actions}
+      </div>
+      <Panel>{props.children}</Panel>
+    </section>
   );
 }
 
@@ -294,7 +317,9 @@ function summary(props: SettingsProps, step: Step): string {
   }
 }
 
-function StepContent(props: SettingsProps & { step: Step }) {
+/** A step's content, laid out by `frame`. Teams and plan bring actions of their own. */
+function StepContent(props: SettingsProps & { step: Step; frame: Frame }) {
+  const Frame = props.frame;
   return (
     <Choose>
       <Match when={props.step === "teams"}>
@@ -302,23 +327,35 @@ function StepContent(props: SettingsProps & { step: Step }) {
           project={props.project}
           setProject={props.setProject}
           looks={props.game.looks}
+          frame={props.frame}
         />
       </Match>
       <Match when={props.step === "plan"}>
-        <PlanPanel project={props.project} setProject={props.setProject} game={props.game} />
-      </Match>
-      <Match when={props.step === "times"}>
-        <ClockSettings
+        <PlanPanel
+          project={props.project}
+          setProject={props.setProject}
           game={props.game}
-          startTime={props.project.timing.startTime}
-          breakMs={props.project.timing.breakMs}
+          frame={props.frame}
         />
       </Match>
+      <Match when={props.step === "times"}>
+        <Frame>
+          <ClockSettings
+            game={props.game}
+            startTime={props.project.timing.startTime}
+            breakMs={props.project.timing.breakMs}
+          />
+        </Frame>
+      </Match>
       <Match when={props.step === "board"}>
-        <BoardSettings {...props} />
+        <Frame>
+          <BoardSettings {...props} />
+        </Frame>
       </Match>
       <Match when={props.step === "sounds"}>
-        <SoundSettings project={props.project} setProject={props.setProject} />
+        <Frame>
+          <SoundSettings project={props.project} setProject={props.setProject} />
+        </Frame>
       </Match>
     </Choose>
   );
@@ -440,26 +477,24 @@ function savedNote(savedAt: number | null, now: number): string {
 function BoardSettings(props: SettingsProps) {
   const hasMatch = () => props.project.plan.length > 0;
   return (
-    <Panel>
-      <Columns template="minmax(0, 3fr) minmax(0, 2fr)" gap={20}>
-        <Stack gap={8}>
-          <BoardPreview
-            state={
-              hasMatch()
-                ? props.game.state()
-                : demoState(props.game.state().look, props.game.clock().durationMs)
-            }
-            now={props.now}
-          />
-          <Muted style={{ "font-size": "13px" }}>
-            {hasMatch() ? "Zeigt das aktuelle Spiel." : "Zeigt ein Spiel aus der Demo."}
-          </Muted>
-        </Stack>
-        <Stack gap={14}>
-          <LookFields game={props.game} />
-        </Stack>
-      </Columns>
-    </Panel>
+    <Columns template="minmax(0, 3fr) minmax(0, 2fr)" gap={20}>
+      <Stack gap={8}>
+        <BoardPreview
+          state={
+            hasMatch()
+              ? props.game.state()
+              : demoState(props.game.state().look, props.game.clock().durationMs)
+          }
+          now={props.now}
+        />
+        <Muted style={{ "font-size": "13px" }}>
+          {hasMatch() ? "Zeigt das aktuelle Spiel." : "Zeigt ein Spiel aus der Demo."}
+        </Muted>
+      </Stack>
+      <Stack gap={14}>
+        <LookFields game={props.game} />
+      </Stack>
+    </Columns>
   );
 }
 
@@ -475,7 +510,7 @@ function SoundSettings(props: { project: Store<Project>; setProject: StoreSetter
   };
 
   return (
-    <Panel gap={0}>
+    <div>
       <For each={SOUND_KINDS}>
         {(kind, index) => (
           <Panel
@@ -543,7 +578,7 @@ function SoundSettings(props: { project: Store<Project>; setProject: StoreSetter
           </Panel>
         )}
       </For>
-    </Panel>
+    </div>
   );
 }
 
@@ -578,7 +613,7 @@ function SoundItem(props: { name: string; muted?: boolean; children: JSX.Element
 function ClockSettings(props: { game: Game; startTime: string | null; breakMs: number }) {
   const clock = () => props.game.clock();
   return (
-    <Panel gap={14}>
+    <Stack gap={14}>
       <Columns template="1fr 1fr" gap={12}>
         <Field label="Spielzeit (Min.)">
           <TextInput
@@ -633,7 +668,7 @@ function ClockSettings(props: { game: Game; startTime: string | null; breakMs: n
         Mit einem Turnierbeginn zeigt der Spielplan, wann jedes Spiel beginnt: Spielzeit und Pause
         reihen sich aneinander.
       </Muted>
-    </Panel>
+    </Stack>
   );
 }
 

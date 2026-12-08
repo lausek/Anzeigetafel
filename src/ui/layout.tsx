@@ -43,8 +43,7 @@ export function Row(props: Box & { gap?: Length }) {
 }
 
 /**
- * A card on the page. With a `title`, it gets a heading, and `actions` sit to its right. Without
- * one, e.g. under a heading of the page, the actions sit on the right on their own.
+ * A card on the page. With a `title`, it gets a heading, and `actions` sit to its right.
  * `heading` takes the title's place for anything other than text, e.g. tabs.
  * Its content is a column, `gap` apart.
  */
@@ -81,16 +80,19 @@ export function Panel(
             display: "flex",
             "align-items": "center",
             "align-self": "stretch",
-            "justify-content":
-              props.title !== undefined || props.heading ? "space-between" : "flex-end",
+            "justify-content": "space-between",
             gap: "12px",
           }}
         >
-          <Show when={props.heading}>{props.heading}</Show>
-          <Show when={!props.heading && props.title !== undefined}>
-            <Heading as={props.sub ? "h3" : "h2"} size={props.sub ? "small" : "panel"}>
-              {props.title}
-            </Heading>
+          <Show
+            when={props.heading}
+            fallback={
+              <Heading as={props.sub ? "h3" : "h2"} size={props.sub ? "small" : "panel"}>
+                {props.title}
+              </Heading>
+            }
+          >
+            {props.heading}
           </Show>
           {props.actions}
         </div>
@@ -99,6 +101,12 @@ export function Panel(
     </section>
   );
 }
+
+/**
+ * What lays out a part of a page: its actions and its content. `Panel` is one, a page can bring
+ * its own, e.g. to put the actions next to a heading of its own.
+ */
+export type Frame = (props: { actions?: JSX.Element; children?: JSX.Element }) => JSX.Element;
 
 const HEADING_SIZES = {
   large: { "font-size": "24px", "font-weight": 700 },
