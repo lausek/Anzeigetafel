@@ -45,6 +45,20 @@ export function Board(props: { state: GameState; now: number }) {
     "text-align": "center",
   });
 
+  /** A team's penalties, framed under its goals so they read as a score of their own. */
+  const penaltyCount = (area: string): JSX.CSSProperties => ({
+    "grid-area": area,
+    "justify-self": "center",
+    "min-width": "1.6em",
+    padding: "0.05em 0.4em",
+    border: `0.4cqmin solid ${palette().line}`,
+    "border-radius": "0.3em",
+    "font-size": team(10),
+    "font-weight": 800,
+    "line-height": 1.1,
+    "text-align": "center",
+  });
+
   return (
     <div style={{ "container-type": "size", width: "100%", height: "100%" }}>
       <div
@@ -67,7 +81,9 @@ export function Board(props: { state: GameState; now: number }) {
             width: "100%",
             display: "grid",
             "grid-template-columns": "1fr auto 1fr",
-            "grid-template-areas": `"title title title" "home-name . away-name" "home-goals colon away-goals" "penalties penalties penalties"`,
+            // The shootout sits under the score it extends: each team's penalties under its
+            // goals, and what they are under the colon.
+            "grid-template-areas": `"title title title" "home-name . away-name" "home-goals colon away-goals" "home-penalties shootout away-penalties"`,
             "align-items": "center",
             "column-gap": "4cqmin",
             "row-gap": "1cqmin",
@@ -79,6 +95,7 @@ export function Board(props: { state: GameState; now: number }) {
                 style={{
                   "grid-area": "title",
                   "margin-bottom": "2cqmin",
+                  "text-align": "center",
                   "font-size": team(4),
                   "font-weight": 700,
                   "letter-spacing": "0.08em",
@@ -110,17 +127,29 @@ export function Board(props: { state: GameState; now: number }) {
           <div style={goals("away-goals")}>{props.state.away.goals}</div>
           <Show when={props.state.penalties}>
             {(penalties) => (
-              <div
-                style={{
-                  "grid-area": "penalties",
-                  "font-size": team(6),
-                  "font-weight": 700,
-                  "line-height": 1.1,
-                  color: palette().muted,
-                }}
-              >
-                Elfmeterschießen {penalties().home} : {penalties().away}
-              </div>
+              <>
+                <div style={penaltyCount("home-penalties")}>{penalties().home}</div>
+                <div
+                  style={{
+                    "grid-area": "shootout",
+                    // Takes no width of its own and overflows to both sides, so the middle
+                    // column keeps the colon's width and the score does not shift.
+                    width: 0,
+                    "justify-self": "center",
+                    display: "flex",
+                    "justify-content": "center",
+                    "white-space": "nowrap",
+                    "font-size": team(3.2),
+                    "font-weight": 700,
+                    "letter-spacing": "0.08em",
+                    "text-transform": "uppercase",
+                    color: palette().muted,
+                  }}
+                >
+                  Elfmeterschießen
+                </div>
+                <div style={penaltyCount("away-penalties")}>{penalties().away}</div>
+              </>
             )}
           </Show>
           <div style={name("away-name")}>
