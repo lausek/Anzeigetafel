@@ -110,9 +110,9 @@ export async function crestFromFile(file: Blob): Promise<string> {
 }
 
 /**
- * Loads a crest, e.g. from FuPa. A plain background around it is cut away, and it is scaled down
- * to fit `CREST_SIZE` and encoded as PNG, so a large photo doesn't bloat the project and every
- * message to the Anzeigetafel.
+ * Loads a crest, e.g. from FuPa. A white background around it turns transparent and is cut
+ * away. It is scaled down to fit `CREST_SIZE` and encoded as PNG, so a large photo doesn't bloat
+ * the project and every message to the Anzeigetafel.
  */
 export async function crestFromUrl(url: string): Promise<string> {
   const image = new Image();
@@ -125,7 +125,7 @@ export async function crestFromUrl(url: string): Promise<string> {
   // Large photos are scaled down first, as finding the background looks at every pixel.
   const prescale = Math.min(1, SCAN_SIZE / Math.max(width, height));
   const source = drawOnCanvas(image, Math.round(width * prescale), Math.round(height * prescale));
-  const box = contentBox(source);
+  const box = cutOutBackground(source);
   const scale = Math.min(1, CREST_SIZE / Math.max(box.width, box.height));
   const crest = drawOnCanvas(
     source.canvas,
@@ -163,39 +163,52 @@ function drawOnCanvas(
   return context;
 }
 
-/** How far a color may stray from the background's and still count as background. */
-const BACKGROUND_TOLERANCE = 40;
+/** Below this alpha a pixel counts as transparent. */
+const TRANSPARENT = 16;
+
+/** From this value on in every channel a pixel counts as white. */
+const WHITE = 225;
 
 /**
- * The part of the image that is not plain background. The background is the color all four
- * corners share, e.g. white or transparent. Corners that differ mean the image fills its frame.
+ * Makes a white or transparent background transparent and returns the part of the image that is
+ * left. The background is what reaches the image's edge: white inside the crest stays, as the
+ * crest's outline encloses it.
  */
-function contentBox(context: CanvasRenderingContext2D): Box {
+function cutOutBackground(context: CanvasRenderingContext2D): Box {
   const { width, height } = context.canvas;
-  const whole = { x: 0, y: 0, width, height };
-  const { data } = context.getImageData(0, 0, width, height);
-  const pixel = (x: number, y: number) => {
-    const [r = 0, g = 0, b = 0, a = 0] = data.subarray((y * width + x) * 4);
-    return { r, g, b, a };
+  const image = context.getImageData(0, 0, width, height);
+  const { data } = image;
+  const channel = (pixel: number, offset: number) => data[pixel * 4 + offset] ?? 0;
+  const isBackground = (pixel: number) =>
+    channel(pixel, 3) < TRANSPARENT ||
+    Math.min(channel(pixel, 0), channel(pixel, 1), channel(pixel, 2)) >= WHITE;
+
+  // A flood fill from the edges, with a stack, as recursion would overflow on large images.
+  const visited = new Uint8Array(width * height);
+  const pending: number[] = [];
+  const visit = (x: number, y: number) => {
+    const pixel = y * width + x;
+    if (visited[pixel]) return;
+    visited[pixel] = 1;
+    if (isBackground(pixel)) pending.push(pixel);
   };
-  const background = pixel(0, 0);
-  const isBackground = (x: number, y: number) => {
-    const { r, g, b, a } = pixel(x, y);
-    // Fully transparent pixels are alike, whatever color they carry.
-    if (a < 16 && background.a < 16) return true;
-    const distance =
-      Math.abs(r - background.r) +
-      Math.abs(g - background.g) +
-      Math.abs(b - background.b) +
-      Math.abs(a - background.a);
-    return distance <= BACKGROUND_TOLERANCE;
-  };
-  const corners = [
-    [width - 1, 0],
-    [0, height - 1],
-    [width - 1, height - 1],
-  ] as const;
-  if (!corners.every(([x, y]) => isBackground(x, y))) return whole;
+  for (let x = 0; x < width; x++) {
+    visit(x, 0);
+    visit(x, height - 1);
+  }
+  for (let y = 0; y < height; y++) {
+    visit(0, y);
+    visit(width - 1, y);
+  }
+  for (let pixel = pending.pop(); pixel !== undefined; pixel = pending.pop()) {
+    data[pixel * 4 + 3] = 0;
+    const x = pixel % width;
+    const y = (pixel - x) / width;
+    if (x > 0) visit(x - 1, y);
+    if (x < width - 1) visit(x + 1, y);
+    if (y > 0) visit(x, y - 1);
+    if (y < height - 1) visit(x, y + 1);
+  }
 
   let left = width;
   let right = -1;
@@ -203,15 +216,16 @@ function contentBox(context: CanvasRenderingContext2D): Box {
   let bottom = -1;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      if (isBackground(x, y)) continue;
+      if (channel(y * width + x, 3) < TRANSPARENT) continue;
       left = Math.min(left, x);
       right = Math.max(right, x);
       top = Math.min(top, y);
       bottom = Math.max(bottom, y);
     }
   }
-  // An image of nothing but background keeps its frame.
-  if (right < 0) return whole;
+  // An image of nothing but background stays as it is.
+  if (right < 0) return { x: 0, y: 0, width, height };
+  context.putImageData(image, 0, 0);
   return { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
 }
 
