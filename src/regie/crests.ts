@@ -93,6 +93,12 @@ function seasonOf(team: FupaResult): number {
   return year < 70 ? 2000 + year : 1900 + year;
 }
 
+/** The crest of FuPa's best match for a team, or null if FuPa has none. */
+export async function bestFupaCrest(team: string, signal: AbortSignal): Promise<string | null> {
+  const [best] = await searchFupa(team, signal);
+  return best ? crestFromUrl(best.imageUrl) : null;
+}
+
 /** Reads a crest from an image file the user picked. */
 export async function crestFromFile(file: Blob): Promise<string> {
   const url = URL.createObjectURL(file);
