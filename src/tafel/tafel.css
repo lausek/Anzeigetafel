@@ -1,0 +1,48 @@
+body {
+  background: #07090c;
+}
+
+.tafel {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  user-select: none;
+}
+
+.tafel--idle {
+  cursor: none;
+}
+
+.tafel__waiting {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  gap: 1.5vmin;
+  text-align: center;
+  color: #8a909a;
+}
+
+.tafel__waiting-title {
+  font-size: 6vmin;
+  font-weight: 800;
+  color: #f5f4ef;
+}
+
+.tafel__waiting-text {
+  font-size: 2.5vmin;
+}
+
+.tafel__hint {
+  position: absolute;
+  right: 1.5vmin;
+  bottom: 1.5vmin;
+  color: #5d636c;
+  font-size: 1.4vmin;
+  transition: opacity 0.4s;
+}
+
+.tafel--idle .tafel__hint,
+:fullscreen .tafel__hint {
+  opacity: 0;
+}

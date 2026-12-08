@@ -1,0 +1,157 @@
+.board-frame {
+  container-type: size;
+  width: 100%;
+  height: 100%;
+}
+
+.board {
+  --bg: #07090c;
+  --fg: #f5f4ef;
+  --muted: #8a909a;
+  --line: #1d2229;
+  --ending: #ff5a3c;
+  --paused: #f2a93b;
+
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  align-items: center;
+  justify-items: center;
+  padding: 4cqmin 5cqmin;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+
+.board--light {
+  --bg: #f7f6f1;
+  --fg: #0d0f12;
+  --muted: #5d636c;
+  --line: #d9d7cf;
+  --ending: #b3200b;
+  --paused: #c2410c;
+}
+
+.board__score {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  grid-template-areas:
+    "home-name . away-name"
+    "home-goals colon away-goals";
+  align-items: center;
+  column-gap: 4cqmin;
+  row-gap: 1cqmin;
+}
+
+.board__name {
+  font-size: calc(6cqmin * var(--team-scale));
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  align-self: end;
+}
+
+.board__name--home {
+  grid-area: home-name;
+}
+
+.board__name--away {
+  grid-area: away-name;
+}
+
+.board__goals {
+  font-size: calc(30cqmin * var(--team-scale));
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+}
+
+.board__goals--home {
+  grid-area: home-goals;
+}
+
+.board__goals--away {
+  grid-area: away-goals;
+}
+
+.board__colon {
+  grid-area: colon;
+  font-size: calc(20cqmin * var(--team-scale));
+  font-weight: 700;
+  line-height: 1;
+  color: var(--muted);
+  transform: translateY(-0.08em);
+}
+
+.board__clock {
+  position: relative;
+  padding: 0.5cqmin 4cqmin;
+  border-top: 0.4cqmin solid var(--line);
+  font-size: calc(18cqmin * var(--clock-scale));
+  font-weight: 700;
+  line-height: 1.15;
+  transition:
+    color 0.3s,
+    opacity 0.3s;
+}
+
+.board__clock--ending {
+  color: var(--ending);
+  animation: board-pulse 1s ease-in-out infinite;
+}
+
+.board__clock--over {
+  color: var(--ending);
+  animation: none;
+}
+
+/* Out of the flow, so showing it never moves the time. */
+.board__badge {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 1cqmin);
+  transform: translateX(-50%);
+  font-size: 0.2em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* Paused wins over "ending soon": the clock stands still, so it must not pulse. */
+.board__clock--paused {
+  color: var(--paused);
+  animation: none;
+}
+
+/* The label hangs beside the time, outside the box. */
+.board__clock--paused .board__badge {
+  left: calc(100% + 1cqmin);
+  bottom: auto;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.board__next {
+  margin-top: 2cqmin;
+  font-size: 2.8cqmin;
+  color: var(--muted);
+}
+
+@keyframes board-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board__clock--ending {
+    animation: none;
+  }
+}
