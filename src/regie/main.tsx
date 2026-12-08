@@ -178,20 +178,9 @@ function Regie(props: { saved: Session | null }) {
     <Page
       header={
         <>
-          {/* The start page stands on its own: its tile carries the name. */}
+          {/* The start page stands on its own: it carries the title above its tiles. */}
           <Show when={view() !== "start"}>
-            <Heading
-              as="h1"
-              size="medium"
-              style={{ display: "flex", "align-items": "center", gap: "10px" }}
-            >
-              <img
-                src={`${import.meta.env.BASE_URL}favicon.svg`}
-                alt=""
-                style={{ width: "28px", height: "28px" }}
-              />
-              Anzeigetafel
-            </Heading>
+            <AppTitle />
             <div style={{ color: color.muted }}>{project.name}</div>
             <nav style={{ display: "flex", gap: "4px", "margin-left": "12px" }}>
               <NavTab active={view() === "live"} onClick={() => setView("live")}>
@@ -364,6 +353,8 @@ function StartView(props: {
         "margin-top": "8vh",
       }}
     >
+      <AppTitle large />
+
       <Show when={props.hasPlan}>
         <StartSection>
           <Heading size="large">{props.projectName}</Heading>
@@ -400,7 +391,7 @@ function StartView(props: {
       </Show>
 
       <StartSection>
-        <Heading size="large">{props.hasPlan ? "Anderes Projekt" : "Anzeigetafel"}</Heading>
+        <Heading size="large">{props.hasPlan ? "Anderes Projekt" : "Projekt"}</Heading>
         <Muted>
           Ein Projekt enthält den Spielplan und die Töne eines Turniers. Lege ein neues an oder lade
           ein gespeichertes Projekt (.anzeigetafel-Datei).
@@ -431,6 +422,38 @@ function StartView(props: {
         </Button>
       </StartSection>
     </Stack>
+  );
+}
+
+/**
+ * The app's icon and name: small in the top bar, large and centred above the start page's tiles,
+ * where the top bar shows nothing.
+ */
+function AppTitle(props: { large?: boolean }) {
+  const size = () => (props.large ? "48px" : "28px");
+  return (
+    <Heading
+      as="h1"
+      size={props.large ? "large" : "medium"}
+      style={{
+        display: "flex",
+        "align-items": "center",
+        gap: props.large ? "14px" : "10px",
+        // Larger than the tiles' headings, as it names the whole app.
+        ...(props.large && {
+          "justify-content": "center",
+          "margin-bottom": "8px",
+          "font-size": "34px",
+        }),
+      }}
+    >
+      <img
+        src={`${import.meta.env.BASE_URL}favicon.svg`}
+        alt=""
+        style={{ width: size(), height: size() }}
+      />
+      Anzeigetafel
+    </Heading>
   );
 }
 
