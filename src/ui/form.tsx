@@ -112,3 +112,32 @@ export function Segmented<T>(props: {
     </div>
   );
 }
+
+/** Turns something on or off: a checkbox announced as a switch, with its label to the right. */
+export function Switch(props: {
+  label: string;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <label
+      style={{
+        display: "inline-flex",
+        "align-items": "center",
+        gap: "6px",
+        "font-size": "14px",
+        color: color.muted,
+        cursor: "pointer",
+      }}
+    >
+      <input
+        type="checkbox"
+        role="switch"
+        checked={props.checked}
+        onChange={(e) => props.onChange(e.currentTarget.checked)}
+        style={{ "accent-color": color.accent, margin: 0, cursor: "pointer" }}
+      />
+      {props.label}
+    </label>
+  );
+}

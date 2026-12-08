@@ -20,6 +20,7 @@ import {
   Row,
   Select,
   Stack,
+  Switch,
   TextButton,
   TextInput,
 } from "../ui";
@@ -173,13 +174,12 @@ export function SettingsView(props: {
     });
   };
 
+  const enabled = (kind: SoundKind) => !props.project.disabledSounds.includes(kind);
+
   const addSounds = async (kind: SoundKind) => {
     const files = await pickFiles("audio/*", true);
-    if (files.length === 0) return;
     props.setProject((s) => {
       for (const file of files) s.sounds[kind].push({ name: file.name, blob: file });
-      // Sounds of its own make the kind audible again.
-      setSilent(s, kind, false);
     });
   };
 
@@ -370,9 +370,23 @@ export function SettingsView(props: {
                 sub
                 title={SOUND_LABEL[kind]}
                 actions={
-                  <Button variant="ghost" onClick={() => addSounds(kind)}>
-                    Töne hinzufügen
-                  </Button>
+                  <Row gap={14}>
+                    <Switch
+                      label="An"
+                      checked={enabled(kind)}
+                      onChange={(on) => {
+                        if (!on) stopSounds();
+                        props.setProject((s) => setEnabled(s, kind, on));
+                      }}
+                    />
+                    <Button
+                      variant="ghost"
+                      disabled={!enabled(kind)}
+                      onClick={() => addSounds(kind)}
+                    >
+                      Töne hinzufügen
+                    </Button>
+                  </Row>
                 }
                 gap={8}
                 style={{
@@ -381,34 +395,16 @@ export function SettingsView(props: {
                   "border-top": `1px solid ${color.line}`,
                 }}
               >
+                <Show when={!enabled(kind)}>
+                  <Muted>Aus: Es wird kein Ton gespielt.</Muted>
+                </Show>
                 <Show
                   when={props.project.sounds[kind].length > 0}
                   fallback={
-                    <Show
-                      when={!props.project.silentSounds.includes(kind)}
-                      fallback={
-                        <SoundItem name="Kein Ton" muted>
-                          <TextButton
-                            underline
-                            onClick={() => props.setProject((s) => setSilent(s, kind, false))}
-                          >
-                            Eingebauten Ton verwenden
-                          </TextButton>
-                        </SoundItem>
-                      }
-                    >
+                    <Show when={enabled(kind)}>
                       <SoundItem name="Eingebauter Ton" muted>
                         <TextButton underline onClick={() => previewBuiltIn(kind)}>
                           Anhören
-                        </TextButton>
-                        <TextButton
-                          underline
-                          onClick={() => {
-                            stopSounds();
-                            props.setProject((s) => setSilent(s, kind, true));
-                          }}
-                        >
-                          Entfernen
                         </TextButton>
                       </SoundItem>
                     </Show>
@@ -446,11 +442,11 @@ export function SettingsView(props: {
   );
 }
 
-/** Makes a kind of sound silent, or lets it fall back to the built-in sound again. */
-function setSilent(project: Project, kind: SoundKind, silent: boolean) {
-  const index = project.silentSounds.indexOf(kind);
-  if (silent && index === -1) project.silentSounds.push(kind);
-  if (!silent && index !== -1) project.silentSounds.splice(index, 1);
+/** Turns a kind of sound on or off. */
+function setEnabled(project: Project, kind: SoundKind, enabled: boolean) {
+  const index = project.disabledSounds.indexOf(kind);
+  if (!enabled && index === -1) project.disabledSounds.push(kind);
+  if (enabled && index !== -1) project.disabledSounds.splice(index, 1);
 }
 
 /** One sound: its file name, cut short if needed, and what can be done with it. */

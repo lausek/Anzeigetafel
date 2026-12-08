@@ -13,8 +13,8 @@ const BUILT_IN: Record<SoundKind, string> = {
 /** Object URLs of the project's sounds. */
 let library = emptyLibrary();
 
-/** Kinds that play nothing when the project has no sounds of their own. */
-let silent = new Set<SoundKind>();
+/** Kinds that play nothing at all. */
+let disabled = new Set<SoundKind>();
 
 function emptyLibrary(): Record<SoundKind, string[]> {
   return { kickoff: [], goal: [], ending: [], over: [] };
@@ -22,9 +22,9 @@ function emptyLibrary(): Record<SoundKind, string[]> {
 
 export function setSoundLibrary(
   sounds: Record<SoundKind, SoundFile[]>,
-  silentSounds: readonly SoundKind[],
+  disabledSounds: readonly SoundKind[],
 ) {
-  silent = new Set(silentSounds);
+  disabled = new Set(disabledSounds);
   for (const urls of Object.values(library)) urls.forEach((url) => URL.revokeObjectURL(url));
   library = emptyLibrary();
   for (const kind of SOUND_KINDS) {
@@ -55,15 +55,13 @@ function playUrl(
   });
 }
 
-/**
- * Plays one of the project's sounds. Without any, plays the built-in one, unless the kind was
- * made silent.
- */
+/** Plays one of the project's sounds, or the built-in one if the project has none. */
 function playKind(kind: SoundKind) {
+  if (disabled.has(kind)) return;
   const url = pick(library[kind]);
   // A configured sound the browser cannot play falls back to the built-in one.
   if (url) playUrl(kind, url, { fallback: BUILT_IN[kind] });
-  else if (!silent.has(kind)) playUrl(kind, BUILT_IN[kind]);
+  else playUrl(kind, BUILT_IN[kind]);
 }
 
 /** Plays a built-in sound, to listen to it while setting up the project. */

@@ -18,13 +18,13 @@ export interface SoundFile {
  *
  *     manifest.json         `{ "version": 1 }`, the file format's version (see `PROJECT_VERSION`)
  *     plan.csv              one match per line, `Team1;Team2`, optionally `;Gruppe` (see `parsePlan`)
- *     settings.json         current match, groups, silent sounds, times and look (optional, see `Settings`)
+ *     settings.json         current match, groups, disabled sounds, times and look (optional, see `Settings`)
  *     sounds/kickoff/*      one is picked at random when a match kicks off
  *     sounds/goal/*         one is picked at random when a goal is scored
  *     sounds/ending/*       one is picked at random when the match is ending soon
  *     sounds/over/*         one is picked at random when the match is over
  *
- * An empty sound folder means: use the built-in sound, unless the kind is in `silentSounds`.
+ * An empty sound folder means: use the built-in sound. A kind in `disabledSounds` plays nothing.
  */
 export interface Project extends Settings {
   name: string;
@@ -40,8 +40,8 @@ export interface Settings {
    * groups, which is the default: then nothing about groups shows up.
    */
   groups: string[];
-  /** Kinds without a sound at all: with no files of their own, they don't fall back either. */
-  silentSounds: SoundKind[];
+  /** Kinds that play no sound at all, neither their own files nor the built-in one. */
+  disabledSounds: SoundKind[];
   timing: Timing;
   look: Look;
 }
@@ -61,7 +61,7 @@ export function emptyProject(name = "Neues Projekt"): Project {
     sounds: { kickoff: [], goal: [], ending: [], over: [] },
     current: 0,
     groups: [],
-    silentSounds: [],
+    disabledSounds: [],
     timing: { durationMs: 10 * MINUTE, endingSoonMs: MINUTE },
     look: { theme: "dark", teamScale: 1, clockScale: 1 },
   };
@@ -90,8 +90,8 @@ interface Manifest {
 }
 
 export async function exportProject(project: Project): Promise<Blob> {
-  const { current, groups, silentSounds, timing, look } = project;
-  const settings: Settings = { current, groups, silentSounds, timing, look };
+  const { current, groups, disabledSounds, timing, look } = project;
+  const settings: Settings = { current, groups, disabledSounds, timing, look };
   const manifest: Manifest = { version: PROJECT_VERSION };
   const files: Zippable = {
     "manifest.json": strToU8(JSON.stringify(manifest, null, 2)),
@@ -184,11 +184,11 @@ function parseSettings(text: string, planLength: number): Settings {
   } catch {
     throw invalid;
   }
-  // Files from before groups or silent sounds have none.
+  // Files from before groups or disabled sounds have none.
   const {
     current,
     groups = [],
-    silentSounds = [],
+    disabledSounds = [],
     timing,
     look,
   }: Partial<Settings> = settings ?? {};
@@ -200,7 +200,10 @@ function parseSettings(text: string, planLength: number): Settings {
   ) {
     throw invalid;
   }
-  if (!Array.isArray(silentSounds) || !silentSounds.every((kind) => SOUND_KINDS.includes(kind))) {
+  if (
+    !Array.isArray(disabledSounds) ||
+    !disabledSounds.every((kind) => SOUND_KINDS.includes(kind))
+  ) {
     throw invalid;
   }
   if (!timing || !isNumber(timing.durationMs, 1) || !isNumber(timing.endingSoonMs, 0)) {
@@ -217,7 +220,7 @@ function parseSettings(text: string, planLength: number): Settings {
   return {
     current,
     groups: groups.map((g) => g.trim()),
-    silentSounds: [...new Set(silentSounds)],
+    disabledSounds: [...new Set(disabledSounds)],
     timing: { durationMs: timing.durationMs, endingSoonMs: timing.endingSoonMs },
     look: { theme: look.theme, teamScale: look.teamScale, clockScale: look.clockScale },
   };
