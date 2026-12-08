@@ -1,7 +1,8 @@
 import { createMemo, createStore, type Store, type StoreSetter } from "solid-js";
-import type { Clock, GameState, Look, Match, Phase, Team } from "../shared/state";
+import type { Clock, GameState, Look, Match, Phase, Score, Team } from "../shared/state";
 import { crestOf } from "./crests";
 import type { Project, SoundKind } from "./project";
+import { isLevel, resolvePlan, shownName } from "./references";
 import {
   playEndingSoon,
   playGameOver,
@@ -15,16 +16,27 @@ import {
 
 export type Side = "home" | "away";
 
-export interface Score {
-  home: number;
-  away: number;
-}
+export type { Score };
 
-/** A match of the game plan. Once it has been played, it carries its result. */
+/**
+ * A match of the game plan. Once it has been played, it carries its result. Its teams may be
+ * references to other matches' outcomes, e.g. "Sieger Halbfinale 1" (see `parseRef`).
+ */
 export interface PlannedMatch extends Match {
   /** The group the match belongs to, e.g. "A". Optional: most plans have no groups. */
   group?: string;
+  /**
+   * What the match is called, e.g. "Finale". Optional. A named match is a knockout match: it
+   * counts for no table, and other matches can refer to its winner and loser by its name. After
+   * a draw the operator decides how it goes on: overtime or penalties.
+   */
+  name?: string;
   result?: Score;
+  /**
+   * The penalty shootout, in any match the operator sends to penalties. It decides the winner only
+   * when the goals are level, and counts for no table.
+   */
+  penalties?: Score;
   /**
    * When the match kicked off, in milliseconds since the epoch. Matches are not always played
    * in plan order, so this is how the table knows which one was played last. Results from
@@ -48,6 +60,11 @@ export interface ClockProgress {
   endsAt: number | null;
   /** Time left while paused or over. While ready, the full play time is left. */
   remainingMs: number;
+  /**
+   * Whether the clock runs extra time the operator added after the play time (see
+   * `startOvertime`). Optional: clocks saved before overtime have none.
+   */
+  overtime?: boolean;
 }
 
 const MINUTE = 60_000;
@@ -73,6 +90,7 @@ export function createGame(
     phase: progress.phase,
     endsAt: progress.endsAt,
     remainingMs: progress.phase === "ready" ? project.timing.durationMs : progress.remainingMs,
+    overtime: !!progress.overtime,
     durationMs: project.timing.durationMs,
     endingSoonMs: project.timing.endingSoonMs,
   }));
@@ -83,15 +101,56 @@ export function createGame(
     crest: crestOf(project.crests, name),
   });
 
+  /**
+   * Whether the match is over: it has a result and is not the one on the board, unless that one's
+   * clock ran out. Only settled matches decide the teams that references stand for.
+   */
+  const isSettled = (index: number) =>
+    !!project.plan[index]?.result && (index !== project.current || progress.phase === "over");
+
+  /** The teams of every match, with each reference resolved as far as it is decided. */
+  const resolved = createMemo(() => resolvePlan(project.plan, project.groups, isSettled));
+
+  /** The names to show for a match's teams. */
+  const shownTeams = (index: number): Match | null => {
+    const match = resolved()[index];
+    return match ? { home: shownName(match.home), away: shownName(match.away) } : null;
+  };
+
+  /** Whether the current match is in a penalty shootout, which only the operator starts. */
+  const isShootout = () => !!project.plan[project.current]?.penalties;
+
+  /**
+   * Whether the current match is a knockout match that ended level and still lacks a winner: the
+   * operator has to choose overtime or penalties.
+   */
+  const needsDecision = () => {
+    const match = project.plan[project.current];
+    return !!match?.name && isLevel(match) && progress.phase === "over" && !match.penalties;
+  };
+
+  /** Ends the clock as if the time ran out, quietly. */
+  const endClock = () => {
+    stopSounds();
+    setProgress((p) => {
+      p.phase = "over";
+      p.endsAt = null;
+      p.remainingMs = 0;
+    });
+  };
+
   /** Everything the Anzeigetafel needs, as a plain object. */
   const state = createMemo<GameState>(() => {
     const match = project.plan[project.current];
-    const next = project.plan[project.current + 1];
+    const teams = shownTeams(project.current) ?? UNNAMED;
+    const penalties = match?.penalties ?? null;
     return {
-      home: team(match?.home ?? UNNAMED.home, match?.result?.home ?? 0),
-      away: team(match?.away ?? UNNAMED.away, match?.result?.away ?? 0),
+      title: match?.name?.trim() || null,
+      home: team(teams.home, match?.result?.home ?? 0),
+      away: team(teams.away, match?.result?.away ?? 0),
+      penalties: penalties && { ...penalties },
       clock: clock(),
-      next: next ? { home: next.home, away: next.away } : null,
+      next: shownTeams(project.current + 1),
       look: { ...project.look },
     };
   });
@@ -144,6 +203,7 @@ export function createGame(
     setProgress((p) => {
       p.phase = "ready";
       p.endsAt = null;
+      p.overtime = false;
     });
   };
 
@@ -198,6 +258,46 @@ export function createGame(
   return {
     state,
     clock,
+    resolved,
+    isShootout,
+    needsDecision,
+    /**
+     * Adds extra time to the current match, in any match: the operator decides. The clock waits,
+     * paused, on the extra time until it is started; the goals count on. When it is up, the
+     * operator can add more or go to penalties.
+     */
+    startOvertime: (minutes: number) => {
+      stopSounds();
+      endingSoonPlayed = false;
+      setProgress((p) => {
+        p.phase = "paused";
+        p.endsAt = null;
+        p.remainingMs = minutes * MINUTE;
+        p.overtime = true;
+      });
+      updateMatch((match) => {
+        markPlayed(match);
+      });
+    },
+    /** Drops the current match's penalties, e.g. after it was sent to penalties by mistake. */
+    clearPenalties: () =>
+      setProject((s) => {
+        const match = s.plan[s.current];
+        if (match) delete match.penalties;
+      }),
+    /**
+     * Sends any match to penalties: the operator decides, whatever its score or round. Its time
+     * ends as if it ran out, so the clock cannot run on and the match counts as over. Penalties
+     * decide a winner only when the goals are level, and count for no table.
+     */
+    startShootout: () => {
+      if (isShootout()) return;
+      endClock();
+      updateMatch((match) => {
+        markPlayed(match);
+        match.penalties ??= { home: 0, away: 0 };
+      });
+    },
     progress,
     current: () => project.current,
     start,
@@ -217,6 +317,12 @@ export function createGame(
         result[side] = Math.max(0, result[side] + delta);
       });
     },
+    /** Counts a penalty, or takes one back, in the current match's shootout. */
+    penalty: (side: Side, delta: 1 | -1) =>
+      updateMatch((match) => {
+        match.penalties ??= { home: 0, away: 0 };
+        match.penalties[side] = Math.max(0, match.penalties[side] + delta);
+      }),
     rename: (side: Side, name: string) =>
       updateMatch((match) => {
         match[side] = name;

@@ -97,9 +97,18 @@ const THEMES = [
 export function demoState(look: Look, durationMs: number): GameState {
   const [match, next] = generatePlan(DEMO_TEAMS, DEMO_GROUPS);
   return {
+    title: null,
     home: { name: match!.home, goals: 2, crest: null },
     away: { name: match!.away, goals: 1, crest: null },
-    clock: { phase: "ready", durationMs, endsAt: null, remainingMs: durationMs, endingSoonMs: 0 },
+    penalties: null,
+    clock: {
+      phase: "ready",
+      durationMs,
+      endsAt: null,
+      remainingMs: durationMs,
+      endingSoonMs: 0,
+      overtime: false,
+    },
     next: { home: next!.home, away: next!.away },
     look,
   };

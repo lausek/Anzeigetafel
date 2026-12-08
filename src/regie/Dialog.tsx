@@ -1,6 +1,6 @@
 import { onSettled, Show } from "solid-js";
 import { render, type JSX } from "@solidjs/web";
-import { Button, color, Heading, Muted, radius, Row, Stack } from "../ui";
+import { Button, color, Field, Heading, Muted, radius, Row, Stack, TextInput } from "../ui";
 import { ProjectFormatError } from "./project";
 
 export interface ConfirmOptions {
@@ -81,6 +81,59 @@ function openDialog(options: DialogOptions): Promise<boolean> {
       </Row>
     </Stack>
   ));
+}
+
+/** How long overtime lasts unless the operator says otherwise. */
+const DEFAULT_OVERTIME_MINUTES = 5;
+
+/**
+ * Asks how many minutes of overtime to add, with an optional warning, e.g. that the play time is
+ * not up yet. Resolves to the minutes, or null when cancelled.
+ */
+export function overtimeDialog(warning?: string): Promise<number | null> {
+  return openModal<number | null>(null, (close) => {
+    let input!: HTMLInputElement;
+    const submit = () => {
+      const minutes = input.valueAsNumber;
+      close(Number.isFinite(minutes) && minutes > 0 ? minutes : DEFAULT_OVERTIME_MINUTES);
+    };
+    return (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <Stack gap={12}>
+          <Heading id={MODAL_TITLE_ID} size="medium">
+            Verlängerung
+          </Heading>
+          <Muted style={{ "font-size": "inherit" }}>
+            {warning ? `${warning} ` : ""}Die Uhr wartet auf der Verlängerung, bis du sie startest.
+            Die Tore zählen weiter.
+          </Muted>
+          <Field label="Länge (Min.)">
+            <TextInput
+              ref={input}
+              type="number"
+              min="1"
+              max="60"
+              value={DEFAULT_OVERTIME_MINUTES}
+              autofocus
+            />
+          </Field>
+          <Row gap={10} style={{ "justify-content": "flex-end", "margin-top": "8px" }}>
+            <Button type="button" variant="ghost" onClick={() => close(null)}>
+              Abbrechen
+            </Button>
+            <Button type="submit" variant="start">
+              Verlängern
+            </Button>
+          </Row>
+        </Stack>
+      </form>
+    );
+  });
 }
 
 /** The id the modal's heading carries, so the modal is announced by its title. */

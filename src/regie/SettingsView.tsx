@@ -50,6 +50,17 @@ const SOUND_LABEL: Record<SoundKind, string> = {
   over: "Spielende",
 };
 
+/**
+ * A column that scrolls on its own. Its scrollbar keeps some room from the tiles, and the room is
+ * kept even while nothing scrolls, so the tiles do not shift when the scrollbar comes and goes.
+ */
+const SCROLL_COLUMN = {
+  "min-height": 0,
+  "overflow-y": "auto",
+  "scrollbar-gutter": "stable",
+  "padding-right": "10px",
+} as const satisfies JSX.CSSProperties;
+
 /** How long the save button shows its check mark after the project was saved. */
 const SAVED_MARK_MS = 3000;
 
@@ -114,12 +125,12 @@ export function SettingsView(props: {
 
   return (
     <Columns template="minmax(0, 2fr) minmax(0, 1fr)" style={{ "min-height": 0 }}>
-      <Stack style={{ "min-height": 0, "overflow-y": "auto" }}>
+      <Stack style={SCROLL_COLUMN}>
         <TeamsPanel project={props.project} setProject={props.setProject} />
         <PlanPanel project={props.project} setProject={props.setProject} game={props.game} />
       </Stack>
 
-      <Stack style={{ "min-height": 0, "overflow-y": "auto" }}>
+      <Stack style={SCROLL_COLUMN}>
         <Panel
           title="Projekt"
           gap={14}

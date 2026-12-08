@@ -1,7 +1,11 @@
 /** Everything the Anzeigetafel needs to render. The Regie always publishes it whole. */
 export interface GameState {
+  /** What the match is called, e.g. "Finale", or null for an ordinary match. */
+  title: string | null;
   home: Team;
   away: Team;
+  /** The match's penalty shootout, while it runs and after, or null without one. */
+  penalties: Score | null;
   clock: Clock;
   /** The match after the current one, shown small on the Anzeigetafel. */
   next: Match | null;
@@ -24,6 +28,8 @@ export interface Clock {
   endsAt: number | null;
   /** Time left while not running, and at the moment the clock was last started. */
   remainingMs: number;
+  /** Whether the clock runs extra time after the play time. */
+  overtime: boolean;
   /** From this much time left on, the clock shows "ending soon". */
   endingSoonMs: number;
 }
@@ -33,6 +39,11 @@ export interface Look {
   /** Multipliers on the default font sizes. */
   teamScale: number;
   clockScale: number;
+}
+
+export interface Score {
+  home: number;
+  away: number;
 }
 
 export interface Match {

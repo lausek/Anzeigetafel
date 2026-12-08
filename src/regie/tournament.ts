@@ -1,4 +1,6 @@
+import type { PlannedBreak } from "./entries";
 import type { PlannedMatch } from "./game";
+import { formatRef, parseRef, type TeamRef } from "./references";
 
 /** A team of the tournament, optionally in one of the project's groups. */
 export interface TeamEntry {
@@ -10,13 +12,21 @@ export interface TeamEntry {
 /**
  * The game plan for the teams: everyone plays everyone else in their group once. Without groups,
  * all teams form one. Teams without a group, while there are groups, play among themselves and
- * their matches count for no group.
+ * their matches count for no group. The finals follow, if the groups allow them (see
+ * `generateFinals`).
  *
  * The groups play their rounds side by side, match by match, so no group waits until another one
  * is done. Where possible, a team never plays two matches in a row, and every team is about as
  * often home as away.
  */
 export function generatePlan(
+  teams: readonly TeamEntry[],
+  groups: readonly string[],
+): PlannedMatch[] {
+  return [...generateGroupStage(teams, groups), ...(generateFinals(teams, groups) ?? [])];
+}
+
+function generateGroupStage(
   teams: readonly TeamEntry[],
   groups: readonly string[],
 ): PlannedMatch[] {
@@ -49,6 +59,95 @@ export function generatePlan(
     }
   }
   return balanceHome(plan);
+}
+
+/** What the matches of the finals are called. Their teams refer to each other by these names. */
+export const FINALS = {
+  semi1: "Halbfinale 1",
+  semi2: "Halbfinale 2",
+  third: "Spiel um Platz 3",
+  final: "Finale",
+} as const;
+
+/** How long the breaks before the semi-finals and before the match for third place last. */
+export const FINALS_BREAK_MS = 30 * 60_000;
+
+/**
+ * The breaks, with one added before the semi-finals and one before the match for third place, if
+ * the plan has them and there is no break in that place yet. So the teams that go through get a
+ * rest, and the operator time to set up the finals.
+ */
+export function withFinalsBreaks(
+  plan: readonly PlannedMatch[],
+  breaks: readonly PlannedBreak[],
+): PlannedBreak[] {
+  const added = [FINALS.semi1, FINALS.third]
+    .map((name) => plan.findIndex((match) => match.name === name))
+    .filter((after) => after > 0 && !breaks.some((b) => b.after === after))
+    .map((after) => ({ after, durationMs: FINALS_BREAK_MS }));
+  return [...breaks, ...added];
+}
+
+/**
+ * The finals after the group stage: two semi-finals, the match for third place and the final.
+ * Who plays the semi-finals depends on the groups that have teams:
+ *
+ * - none or one: the first against the fourth, the second against the third of the table
+ * - two: each group's first against the other group's second
+ * - four: the firsts of A and B, and of C and D
+ *
+ * Null if the teams fit none of these. Teams without a group, while there are groups, take no
+ * part. The teams are references, so the finals fill in as the matches before them are played.
+ */
+export function generateFinals(
+  teams: readonly TeamEntry[],
+  groups: readonly string[],
+): PlannedMatch[] | null {
+  const size = (group: string) => teams.filter((team) => team.group === group).length;
+  const used = groups.filter((group) => size(group) > 0);
+  const place = (place: number, group: string | null): TeamRef => ({
+    kind: "place",
+    place,
+    group,
+  });
+
+  let semis: [TeamRef, TeamRef][];
+  if (used.length <= 1) {
+    const group = used[0] ?? null;
+    const count = group === null ? teams.length : size(group);
+    if (count < 4) return null;
+    semis = [
+      [place(1, group), place(4, group)],
+      [place(2, group), place(3, group)],
+    ];
+  } else if (used.length === 2 && used.every((group) => size(group) >= 2)) {
+    const [a, b] = used as [string, string];
+    semis = [
+      [place(1, a), place(2, b)],
+      [place(1, b), place(2, a)],
+    ];
+  } else if (used.length === 4 && used.every((group) => size(group) >= 2)) {
+    const [a, b, c, d] = used as [string, string, string, string];
+    semis = [
+      [place(1, a), place(1, b)],
+      [place(1, c), place(1, d)],
+    ];
+  } else {
+    return null;
+  }
+
+  const match = (name: string, home: TeamRef, away: TeamRef): PlannedMatch => ({
+    home: formatRef(home),
+    away: formatRef(away),
+    name,
+  });
+  const outcome = (kind: "winner" | "loser", match: string): TeamRef => ({ kind, match });
+  return [
+    match(FINALS.semi1, ...semis[0]!),
+    match(FINALS.semi2, ...semis[1]!),
+    match(FINALS.third, outcome("loser", FINALS.semi1), outcome("loser", FINALS.semi2)),
+    match(FINALS.final, outcome("winner", FINALS.semi1), outcome("winner", FINALS.semi2)),
+  ];
 }
 
 /**
@@ -112,16 +211,17 @@ export function matchesTeams(plan: readonly PlannedMatch[], generated: readonly 
       return (
         match.home.trim() === other.home &&
         match.away.trim() === other.away &&
-        (match.group ?? "") === (other.group ?? "")
+        (match.group ?? "") === (other.group ?? "") &&
+        (match.name?.trim() ?? "") === (other.name ?? "")
       );
     })
   );
 }
 
-/** The teams of a plan, each once, in the order they first play. */
+/** The teams a plan names, each once, in the order they first play. References are no teams. */
 export function teamsOf(plan: readonly { home: string; away: string }[]): string[] {
   const names = plan.flatMap((match) => [match.home, match.away]).map((name) => name.trim());
-  return [...new Set(names.filter((name) => name !== ""))];
+  return [...new Set(names.filter((name) => name !== "" && !parseRef(name)))];
 }
 
 /**
@@ -148,6 +248,14 @@ export function withPlanTeams(teams: readonly TeamEntry[], plan: readonly Planne
  */
 export function isTeamName(name: string): boolean {
   return name.trim() !== "" && !/[;\r\n]/.test(name);
+}
+
+/**
+ * Whether a new team can be named so: a team name that does not read as a reference to another
+ * match, like "1. Gruppe A", which the plan would take for one.
+ */
+export function canNameTeam(name: string): boolean {
+  return isTeamName(name) && !parseRef(name);
 }
 
 export const DEMO_GROUPS = ["A", "B"];
