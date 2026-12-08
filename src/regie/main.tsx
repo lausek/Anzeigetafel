@@ -28,6 +28,7 @@ import {
 import { SettingsView } from "./SettingsView";
 import { planEntries, type PlannedBreak } from "./entries";
 import { plannedStarts, type Schedule } from "./schedule";
+import { crestOf, type Crests } from "./crests";
 import { computeTables, goalDifference, type Standing } from "./standings";
 import { setSoundLibrary } from "./sounds";
 import { loadSession, saveSession, type Session } from "./storage";
@@ -256,6 +257,7 @@ function Regie(props: { saved: Session | null }) {
               breaks={project.breaks}
               starts={plannedStarts(project.timing, project.plan.length, project.breaks)}
               groups={project.groups}
+              crests={project.crests}
               current={game.current()}
               phase={game.clock().phase}
               onSelect={selectMatch}
@@ -563,6 +565,7 @@ function PlanTile(props: {
   /** When each match and break starts, if the tournament has a start time. */
   starts: Schedule | null;
   groups: string[];
+  crests: Crests;
   current: number;
   phase: Phase;
   onSelect: (index: number) => void;
@@ -595,7 +598,9 @@ function PlanTile(props: {
         <div style={{ "min-height": 0, "overflow-y": "auto", margin: "0 -16px -16px" }}>
           <Show
             when={view() === "plan"}
-            fallback={<StandingsTables plan={props.plan} groups={props.groups} />}
+            fallback={
+              <StandingsTables plan={props.plan} groups={props.groups} crests={props.crests} />
+            }
           >
             <PlanTable
               plan={props.plan}
@@ -728,7 +733,7 @@ function PlanTable(props: {
  * The standings, one table per group. The match on the board counts with its current score,
  * so the table moves with every goal.
  */
-function StandingsTables(props: { plan: PlannedMatch[]; groups: string[] }) {
+function StandingsTables(props: { plan: PlannedMatch[]; groups: string[]; crests: Crests }) {
   const tables = createMemo(() => computeTables(props.plan, props.groups));
   return (
     <Show
@@ -745,6 +750,7 @@ function StandingsTables(props: { plan: PlannedMatch[]; groups: string[] }) {
             {/* Columns of fixed width, so the tables of all groups line up. */}
             <colgroup>
               <col style={{ width: COLUMN.number.width }} />
+              <col style={{ width: COLUMN.trend.width }} />
               <col />
               <For each={STAT_COLUMNS}>{() => <col style={{ width: "3.5em" }} />}</For>
               <col style={{ width: "5em" }} />
@@ -766,6 +772,7 @@ function StandingsTables(props: { plan: PlannedMatch[]; groups: string[] }) {
             <thead>
               <tr>
                 <Th style={{ ...COLUMN.number, color: color.muted }}>#</Th>
+                <Th style={COLUMN.trend} />
                 <Th>Team</Th>
                 <For each={STAT_COLUMNS}>
                   {(column) => (
@@ -798,14 +805,39 @@ function StandingsTables(props: { plan: PlannedMatch[]; groups: string[] }) {
                   return (
                     <tr>
                       <td style={td(COLUMN.number)}>{standing().rank}</td>
-                      <td
-                        style={td({
-                          overflow: "hidden",
-                          "text-overflow": "ellipsis",
-                          "white-space": "nowrap",
-                        })}
-                      >
-                        {standing().team}
+                      <td style={td(COLUMN.trend)}>
+                        <Trend places={standing().trend} />
+                      </td>
+                      <td style={td()}>
+                        <div style={{ display: "flex", "align-items": "center", gap: "8px" }}>
+                          <Show when={crestOf(props.crests, standing().team)}>
+                            {(url) => (
+                              <img
+                                src={url()}
+                                alt=""
+                                style={{
+                                  width: "1.4em",
+                                  height: "1.4em",
+                                  // Taller than the text, but the negative margin keeps it from
+                                  // making the row any higher than a row without a crest.
+                                  margin: "-0.2em 0",
+                                  "flex-shrink": 0,
+                                  "object-fit": "contain",
+                                }}
+                              />
+                            )}
+                          </Show>
+                          <span
+                            style={{
+                              "min-width": 0,
+                              overflow: "hidden",
+                              "text-overflow": "ellipsis",
+                              "white-space": "nowrap",
+                            }}
+                          >
+                            {standing().team}
+                          </span>
+                        </div>
                       </td>
                       <For each={STAT_COLUMNS}>
                         {(column) => <td style={td(STAT)}>{standing()[column.key]}</td>}
@@ -825,6 +857,40 @@ function StandingsTables(props: { plan: PlannedMatch[]; groups: string[] }) {
           </table>
         )}
       </For>
+    </Show>
+  );
+}
+
+/**
+ * A chevron for the places a team moved with its group's last match: green up, red down,
+ * nothing when it kept its place.
+ */
+function Trend(props: { places: number }) {
+  const up = () => props.places > 0;
+  const places = () => Math.abs(props.places);
+  return (
+    <Show when={props.places !== 0}>
+      <svg
+        viewBox="0 0 12 12"
+        width="12"
+        height="12"
+        role="img"
+        aria-label={`${places()} ${places() === 1 ? "Platz" : "Plätze"} ${up() ? "hoch" : "runter"}`}
+        style={{ display: "block", margin: "0 auto", color: up() ? color.accent : color.ending }}
+      >
+        <title>
+          {places()} {places() === 1 ? "Platz" : "Plätze"} {up() ? "hoch" : "runter"} seit dem
+          letzten Spiel der Gruppe
+        </title>
+        <path
+          d={up() ? "M2 8 L6 4 L10 8" : "M2 4 L6 8 L10 4"}
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
     </Show>
   );
 }
@@ -859,6 +925,7 @@ const COLUMN = {
     "text-align": "right",
     "font-variant-numeric": "tabular-nums",
   },
+  trend: { width: "1.5em", "padding-left": 0, "padding-right": 0 },
   time: { width: "4.5em", "font-variant-numeric": "tabular-nums" },
   score: {
     width: "6em",
