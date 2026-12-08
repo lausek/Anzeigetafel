@@ -1,0 +1,101 @@
+import type { PlannedMatch } from "./game";
+
+/** Points for a win and for a draw. A loss gives none. */
+const POINTS = { win: 3, draw: 1 } as const;
+
+/** One team's line in the table. */
+export interface Standing {
+  /** The place in the table. Teams level on points, goal difference and goals share it. */
+  rank: number;
+  team: string;
+  played: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  points: number;
+}
+
+/** The table of one group, or of the whole tournament when it has no groups (`group` null). */
+export interface GroupTable {
+  group: string | null;
+  standings: Standing[];
+}
+
+export const goalDifference = (s: Standing) => s.goalsFor - s.goalsAgainst;
+
+/**
+ * The tables of the tournament. Every match with a result counts, the one on the board too,
+ * so the table moves live with its score. If any match has a group, there is one table per
+ * group, in the order of `groups`, and matches without a group (e.g. finals) count for none.
+ * Otherwise all matches make up one table.
+ */
+export function computeTables(plan: PlannedMatch[], groups: string[]): GroupTable[] {
+  if (!plan.some((match) => match.group)) return [{ group: null, standings: rank(plan) }];
+  return groups
+    .map((group) => ({ group, matches: plan.filter((match) => match.group === group) }))
+    .filter(({ matches }) => matches.length > 0)
+    .map(({ group, matches }) => ({ group, standings: rank(matches) }));
+}
+
+/** The table of the given matches. Each team named in them has a line, even before it played. */
+function rank(matches: PlannedMatch[]): Standing[] {
+  const teams = new Map<string, Standing>();
+  const line = (team: string) => {
+    let standing = teams.get(team);
+    if (!standing) {
+      standing = {
+        rank: 0,
+        team,
+        played: 0,
+        won: 0,
+        drawn: 0,
+        lost: 0,
+        goalsFor: 0,
+        goalsAgainst: 0,
+        points: 0,
+      };
+      teams.set(team, standing);
+    }
+    return standing;
+  };
+  const record = (team: Standing, scored: number, conceded: number) => {
+    team.played++;
+    team.goalsFor += scored;
+    team.goalsAgainst += conceded;
+    if (scored > conceded) {
+      team.won++;
+      team.points += POINTS.win;
+    } else if (scored === conceded) {
+      team.drawn++;
+      team.points += POINTS.draw;
+    } else {
+      team.lost++;
+    }
+  };
+
+  for (const match of matches) {
+    // A match whose teams are not named yet has no one to count for.
+    if (!match.home || !match.away) continue;
+    const home = line(match.home);
+    const away = line(match.away);
+    if (!match.result) continue;
+    record(home, match.result.home, match.result.away);
+    record(away, match.result.away, match.result.home);
+  }
+
+  const sorted = [...teams.values()].sort(
+    (a, b) => compareLevel(a, b) || a.team.localeCompare(b.team, "de", { sensitivity: "base" }),
+  );
+  sorted.forEach((standing, index) => {
+    const above = sorted[index - 1];
+    standing.rank = above && compareLevel(above, standing) === 0 ? above.rank : index + 1;
+  });
+  return sorted;
+}
+
+/** Orders by points, then goal difference, then goals scored. Zero means level. */
+function compareLevel(a: Standing, b: Standing): number {
+  return b.points - a.points || goalDifference(b) - goalDifference(a) || b.goalsFor - a.goalsFor;
+}

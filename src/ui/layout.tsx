@@ -44,11 +44,13 @@ export function Row(props: Box & { gap?: Length }) {
 
 /**
  * A card on the page. With a `title`, it gets a heading, and `actions` sit to its right.
+ * `heading` takes the title's place for anything other than text, e.g. tabs.
  * Its content is a column, `gap` apart.
  */
 export function Panel(
   props: Box & {
     title?: string;
+    heading?: JSX.Element;
     /** A smaller heading, for a section inside a panel. */
     sub?: boolean;
     actions?: JSX.Element;
@@ -72,7 +74,7 @@ export function Panel(
         ...props.style,
       }}
     >
-      <Show when={props.title !== undefined || props.actions}>
+      <Show when={props.title !== undefined || props.heading || props.actions}>
         <div
           style={{
             display: "flex",
@@ -82,9 +84,16 @@ export function Panel(
             gap: "12px",
           }}
         >
-          <Heading as={props.sub ? "h3" : "h2"} size={props.sub ? "small" : "panel"}>
-            {props.title}
-          </Heading>
+          <Show
+            when={props.heading}
+            fallback={
+              <Heading as={props.sub ? "h3" : "h2"} size={props.sub ? "small" : "panel"}>
+                {props.title}
+              </Heading>
+            }
+          >
+            {props.heading}
+          </Show>
           {props.actions}
         </div>
       </Show>

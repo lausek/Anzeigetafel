@@ -26,6 +26,7 @@ import {
   type Project,
 } from "./project";
 import { SettingsView } from "./SettingsView";
+import { computeTables, goalDifference, type Standing } from "./standings";
 import { setSoundLibrary } from "./sounds";
 import { loadSession, saveSession, type Session } from "./storage";
 import { StorageError } from "./StorageError";
@@ -40,6 +41,7 @@ import {
   radius,
   Row,
   Stack,
+  Tabs,
   TextButton,
   TextInput,
   Warning,
@@ -233,8 +235,9 @@ function Regie(props: { saved: Session | null }) {
         <Columns template="minmax(0, 2fr) minmax(0, 1fr)" style={{ "min-height": 0 }}>
           <Stack style={{ "min-height": 0 }}>
             <LiveMatch game={game} now={now()} />
-            <PlanTable
+            <PlanTile
               plan={project.plan}
+              groups={project.groups}
               current={game.current()}
               phase={game.clock().phase}
               onSelect={selectMatch}
@@ -503,14 +506,70 @@ function TeamControl(props: { game: Game; side: Side; label: string }) {
   );
 }
 
-/** The whole tournament at a glance: what was played, what runs, what is next. */
+type PlanView = "plan" | "table";
+
+const PLAN_VIEWS = [
+  { value: "plan", label: "Spielplan" },
+  { value: "table", label: "Tabelle" },
+] as const;
+
+/** The whole tournament at a glance: the game plan, or the table it adds up to so far. */
+function PlanTile(props: {
+  plan: PlannedMatch[];
+  groups: string[];
+  current: number;
+  phase: Phase;
+  onSelect: (index: number) => void;
+}) {
+  const [view, setView] = createSignal<PlanView>("plan");
+  const hasNext = () => props.current + 1 < props.plan.length;
+  return (
+    <Panel
+      heading={<Tabs label="Ansicht" tabs={PLAN_VIEWS} value={view()} onChange={setView} />}
+      actions={
+        <Show when={view() === "plan"}>
+          <Button
+            variant="ghost"
+            size="small"
+            disabled={!hasNext()}
+            onClick={() => props.onSelect(props.current + 1)}
+          >
+            Nächstes Spiel
+          </Button>
+        </Show>
+      }
+      gap={18}
+      style={{ flex: 1, "min-height": 0 }}
+    >
+      <Show
+        when={props.plan.length > 0}
+        fallback={<Muted>Noch keine Spiele. Lege sie unter „Einstellungen“ an.</Muted>}
+      >
+        <div style={{ "min-height": 0, "overflow-y": "auto", margin: "0 -16px -16px" }}>
+          <Show
+            when={view() === "plan"}
+            fallback={<StandingsTables plan={props.plan} groups={props.groups} />}
+          >
+            <PlanTable
+              plan={props.plan}
+              current={props.current}
+              phase={props.phase}
+              onSelect={props.onSelect}
+            />
+          </Show>
+        </div>
+      </Show>
+    </Panel>
+  );
+}
+
+/** What was played, what runs, what is next. */
 function PlanTable(props: {
   plan: PlannedMatch[];
   current: number;
   phase: Phase;
   onSelect: (index: number) => void;
 }) {
-  const hasNext = () => props.current + 1 < props.plan.length;
   const status = (index: number, match: PlannedMatch) => {
     if (index === props.current) return PHASE_LABEL[props.phase];
     if (index === props.current + 1) return "Als Nächstes";
@@ -521,90 +580,196 @@ function PlanTable(props: {
   const last = () => props.plan.length - 1;
   const hasGroups = () => props.plan.some((match) => match.group);
   return (
-    <Panel
-      title="Spielplan"
-      actions={
-        <Button
-          variant="ghost"
-          size="small"
-          disabled={!hasNext()}
-          onClick={() => props.onSelect(props.current + 1)}
-        >
-          Nächstes Spiel
-        </Button>
+    <table style={TABLE}>
+      <thead>
+        <tr>
+          <Th style={{ ...COLUMN.number, color: color.muted }}>#</Th>
+          <Show when={hasGroups()}>
+            <Th>Gruppe</Th>
+          </Show>
+          <Th>Begegnung</Th>
+          <Th style={{ ...COLUMN.score, "font-weight": 500 }}>Ergebnis</Th>
+          <Th>Status</Th>
+          <Th />
+        </tr>
+      </thead>
+      <tbody>
+        <For each={props.plan} keyed={false}>
+          {(match, index) => {
+            const isCurrent = () => index === props.current;
+            const isDone = () => !isCurrent() && !!match().result;
+            const td = (style?: JSX.CSSProperties): JSX.CSSProperties => ({
+              ...CELL,
+              "border-bottom": index === last() ? 0 : `1px solid ${color.line}`,
+              background: isCurrent() ? color.panel2 : undefined,
+              color: isDone() ? color.muted : undefined,
+              ...style,
+            });
+            return (
+              <tr>
+                <td style={td(COLUMN.number)}>{index + 1}</td>
+                <Show when={hasGroups()}>
+                  <td style={td()}>{match().group}</td>
+                </Show>
+                <td style={td()}>
+                  {match().home}{" "}
+                  <span style={{ color: color.muted, "font-size": "14px" }}>vs.</span>{" "}
+                  {match().away}
+                </td>
+                <td style={td({ ...COLUMN.score, color: undefined })}>
+                  {match().result ? `${match().result!.home} : ${match().result!.away}` : ""}
+                </td>
+                <td
+                  style={td({
+                    ...COLUMN.status,
+                    ...(isCurrent() && { color: color.fg, "font-weight": 600 }),
+                  })}
+                >
+                  {status(index, match())}
+                </td>
+                <td style={td(COLUMN.action)}>
+                  <Show when={!isCurrent()}>
+                    <TextButton underline onClick={() => props.onSelect(index)}>
+                      Laden
+                    </TextButton>
+                  </Show>
+                </td>
+              </tr>
+            );
+          }}
+        </For>
+      </tbody>
+    </table>
+  );
+}
+
+/**
+ * The standings, one table per group. The match on the board counts with its current score,
+ * so the table moves with every goal.
+ */
+function StandingsTables(props: { plan: PlannedMatch[]; groups: string[] }) {
+  const tables = createMemo(() => computeTables(props.plan, props.groups));
+  return (
+    <Show
+      when={tables().some((table) => table.standings.length > 0)}
+      fallback={
+        <Muted style={{ padding: "0 16px 16px" }}>
+          Noch keine Teams. Trage sie unter „Einstellungen“ in den Spielplan ein.
+        </Muted>
       }
-      style={{ flex: 1, "min-height": 0 }}
     >
-      <Show
-        when={props.plan.length > 0}
-        fallback={<Muted>Noch keine Spiele. Lege sie unter „Einstellungen“ an.</Muted>}
-      >
-        <div style={{ "min-height": 0, "overflow-y": "auto", margin: "0 -16px -16px" }}>
-          <table style={{ width: "100%", "border-collapse": "collapse", "font-size": "15px" }}>
+      <For each={tables()} keyed={false}>
+        {(table, index) => (
+          <table style={{ ...TABLE, "table-layout": "fixed" }}>
+            {/* Columns of fixed width, so the tables of all groups line up. */}
+            <colgroup>
+              <col style={{ width: COLUMN.number.width }} />
+              <col />
+              <For each={STAT_COLUMNS}>{() => <col style={{ width: "3.5em" }} />}</For>
+              <col style={{ width: "5em" }} />
+              <col style={{ width: "3.5em" }} />
+              <col style={{ width: "4em" }} />
+            </colgroup>
+            <Show when={table().group !== null}>
+              <caption
+                style={{
+                  padding: index === 0 ? "8px 16px 8px" : "28px 16px 8px",
+                  "text-align": "left",
+                  "font-size": "14px",
+                  "font-weight": 600,
+                }}
+              >
+                Gruppe {table().group}
+              </caption>
+            </Show>
             <thead>
               <tr>
                 <Th style={{ ...COLUMN.number, color: color.muted }}>#</Th>
-                <Show when={hasGroups()}>
-                  <Th>Gruppe</Th>
-                </Show>
-                <Th>Begegnung</Th>
-                <Th style={{ ...COLUMN.score, "font-weight": 500 }}>Ergebnis</Th>
-                <Th>Status</Th>
-                <Th />
+                <Th>Team</Th>
+                <For each={STAT_COLUMNS}>
+                  {(column) => (
+                    <Th title={column.title} style={STAT}>
+                      {column.label}
+                    </Th>
+                  )}
+                </For>
+                <Th title="Tore : Gegentore" style={STAT}>
+                  Tore
+                </Th>
+                <Th title="Tordifferenz" style={STAT}>
+                  Diff.
+                </Th>
+                <Th title="Punkte" style={STAT}>
+                  Pkt.
+                </Th>
               </tr>
             </thead>
             <tbody>
-              <For each={props.plan} keyed={false}>
-                {(match, index) => {
-                  const isCurrent = () => index === props.current;
-                  const isDone = () => !isCurrent() && !!match().result;
+              <For each={table().standings} keyed={false}>
+                {(standing, row) => {
                   const td = (style?: JSX.CSSProperties): JSX.CSSProperties => ({
-                    padding: "10px 16px",
-                    "border-bottom": index === last() ? 0 : `1px solid ${color.line}`,
-                    background: isCurrent() ? color.panel2 : undefined,
-                    color: isDone() ? color.muted : undefined,
+                    ...CELL,
+                    "border-bottom":
+                      row === table().standings.length - 1 ? 0 : `1px solid ${color.line}`,
                     ...style,
                   });
+                  const difference = () => goalDifference(standing());
                   return (
                     <tr>
-                      <td style={td(COLUMN.number)}>{index + 1}</td>
-                      <Show when={hasGroups()}>
-                        <td style={td()}>{match().group}</td>
-                      </Show>
-                      <td style={td()}>
-                        {match().home}{" "}
-                        <span style={{ color: color.muted, "font-size": "14px" }}>vs.</span>{" "}
-                        {match().away}
-                      </td>
-                      <td style={td({ ...COLUMN.score, color: undefined })}>
-                        {match().result ? `${match().result!.home} : ${match().result!.away}` : ""}
-                      </td>
+                      <td style={td(COLUMN.number)}>{standing().rank}</td>
                       <td
                         style={td({
-                          ...COLUMN.status,
-                          ...(isCurrent() && { color: color.fg, "font-weight": 600 }),
+                          overflow: "hidden",
+                          "text-overflow": "ellipsis",
+                          "white-space": "nowrap",
                         })}
                       >
-                        {status(index, match())}
+                        {standing().team}
                       </td>
-                      <td style={td(COLUMN.action)}>
-                        <Show when={!isCurrent()}>
-                          <TextButton underline onClick={() => props.onSelect(index)}>
-                            Laden
-                          </TextButton>
-                        </Show>
+                      <For each={STAT_COLUMNS}>
+                        {(column) => <td style={td(STAT)}>{standing()[column.key]}</td>}
+                      </For>
+                      <td style={td(STAT)}>
+                        {standing().goalsFor} : {standing().goalsAgainst}
                       </td>
+                      <td style={td(STAT)}>
+                        {difference() > 0 ? `+${difference()}` : difference()}
+                      </td>
+                      <td style={td({ ...STAT, "font-weight": 700 })}>{standing().points}</td>
                     </tr>
                   );
                 }}
               </For>
             </tbody>
           </table>
-        </div>
-      </Show>
-    </Panel>
+        )}
+      </For>
+    </Show>
   );
 }
+
+/** The counting columns of the standings, between the team and its goals. */
+const STAT_COLUMNS = [
+  { key: "played", label: "Sp.", title: "Spiele" },
+  { key: "won", label: "S", title: "Siege" },
+  { key: "drawn", label: "U", title: "Unentschieden" },
+  { key: "lost", label: "N", title: "Niederlagen" },
+] as const satisfies { key: keyof Standing; label: string; title: string }[];
+
+const TABLE = {
+  width: "100%",
+  "border-collapse": "collapse",
+  "font-size": "15px",
+} as const satisfies JSX.CSSProperties;
+
+const CELL = { padding: "10px 16px" } as const satisfies JSX.CSSProperties;
+
+const STAT = {
+  "padding-left": "4px",
+  "padding-right": "4px",
+  "text-align": "center",
+  "font-variant-numeric": "tabular-nums",
+} as const satisfies JSX.CSSProperties;
 
 const COLUMN = {
   number: {
@@ -624,9 +789,10 @@ const COLUMN = {
 } as const satisfies Record<string, JSX.CSSProperties>;
 
 /** A column heading that stays in view while the table scrolls. */
-function Th(props: { style?: JSX.CSSProperties; children?: string }) {
+function Th(props: { style?: JSX.CSSProperties; title?: string; children?: string }) {
   return (
     <th
+      title={props.title}
       style={{
         position: "sticky",
         top: 0,
