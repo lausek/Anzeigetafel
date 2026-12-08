@@ -100,6 +100,9 @@ export function createGame(
     setProgress((p) => {
       p.phase = "running";
       p.endsAt = Date.now() + remainingMs;
+      // The running clock never shows more than this, so it must be the time left now, not
+      // what a match before the last reset was paused at.
+      p.remainingMs = remainingMs;
     });
     // A result marks the match as played.
     updateMatch((match) => {
@@ -193,6 +196,15 @@ export function createGame(
     setEndingSoonSeconds: (seconds: number) =>
       setProject((s) => {
         s.timing.endingSoonMs = seconds * 1000;
+      }),
+    /** The tournament's start time as `HH:MM`, or null for none. */
+    setStartTime: (time: string | null) =>
+      setProject((s) => {
+        s.timing.startTime = time;
+      }),
+    setBreakMinutes: (minutes: number) =>
+      setProject((s) => {
+        s.timing.breakMs = minutes * MINUTE;
       }),
     setLook: (look: Partial<Look>) =>
       setProject((s) => {

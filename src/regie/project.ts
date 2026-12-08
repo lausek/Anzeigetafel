@@ -3,6 +3,7 @@ import type { Look } from "../shared/state";
 import type { PlannedMatch } from "./game";
 import { DEMO_PLAN, formatPlan, parsePlan, withPlanGroups } from "./plan";
 import { crestBytes, crestFromBytes, teamsOf, type Crests } from "./crests";
+import { isTimeOfDay } from "./schedule";
 
 export type SoundKind = "kickoff" | "goal" | "ending" | "over";
 
@@ -55,6 +56,13 @@ export interface Timing {
   durationMs: number;
   /** From this much time left on, the clock shows "ending soon". */
   endingSoonMs: number;
+  /**
+   * When the first match starts, as `HH:MM`. Optional: with it, the plan shows when each
+   * match starts (see `plannedStarts`).
+   */
+  startTime: string | null;
+  /** The break between two matches, for the planned start times. */
+  breakMs: number;
 }
 
 const MINUTE = 60_000;
@@ -68,13 +76,14 @@ export function emptyProject(name = "Neues Projekt"): Project {
     current: 0,
     groups: [],
     disabledSounds: [],
-    timing: { durationMs: 10 * MINUTE, endingSoonMs: MINUTE },
+    timing: { durationMs: 10 * MINUTE, endingSoonMs: MINUTE, startTime: null, breakMs: 0 },
     look: { theme: "dark", teamScale: 1, clockScale: 1 },
   };
 }
 
 export function demoProject(): Project {
-  return { ...emptyProject("Demo-Turnier"), plan: DEMO_PLAN.map((match) => ({ ...match })) };
+  const plan = DEMO_PLAN.map((match) => ({ ...match }));
+  return { ...emptyProject("Demo-Turnier"), plan, groups: withPlanGroups([], plan) };
 }
 
 /**
@@ -259,6 +268,9 @@ function parseSettings(text: string, planLength: number): Settings {
   if (!timing || !isNumber(timing.durationMs, 1) || !isNumber(timing.endingSoonMs, 0)) {
     throw invalid;
   }
+  // Files from before the start time and break have neither.
+  const { startTime = null, breakMs = 0 } = timing;
+  if ((startTime !== null && !isTimeOfDay(startTime)) || !isNumber(breakMs, 0)) throw invalid;
   if (
     !look ||
     (look.theme !== "dark" && look.theme !== "light") ||
@@ -271,7 +283,12 @@ function parseSettings(text: string, planLength: number): Settings {
     current,
     groups: groups.map((g) => g.trim()),
     disabledSounds: [...new Set(disabledSounds)],
-    timing: { durationMs: timing.durationMs, endingSoonMs: timing.endingSoonMs },
+    timing: {
+      durationMs: timing.durationMs,
+      endingSoonMs: timing.endingSoonMs,
+      startTime,
+      breakMs,
+    },
     look: { theme: look.theme, teamScale: look.teamScale, clockScale: look.clockScale },
   };
 }

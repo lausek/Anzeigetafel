@@ -1,0 +1,44 @@
+import type { Timing } from "./project";
+
+const MINUTE = 60_000;
+const DAY_MINUTES = 24 * 60;
+
+/** A time of day as `HH:MM`, like the value of an `<input type="time">`. */
+const TIME_OF_DAY = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+export function isTimeOfDay(value: unknown): value is string {
+  return typeof value === "string" && TIME_OF_DAY.test(value);
+}
+
+/**
+ * Reads a time of day the way people type it: `10`, `9:30`, `9.30`, `930` or `10:30`.
+ * Returns it as `HH:MM`, or null if it is no time of day.
+ */
+export function parseTimeOfDay(text: string): string | null {
+  const match = /^(\d{1,2})(?:\s*[:.h]?\s*(\d{2}))?\s*(?:uhr)?$/i.exec(text.trim());
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2] ?? 0);
+  if (hours > 23 || minutes > 59) return null;
+  return formatTime(hours * 60 + minutes);
+}
+
+/**
+ * When each match of the plan starts, as `HH:MM`, if the tournament has a start time: the
+ * matches follow each other with their play time and the break in between. Null without a
+ * start time. Planned times only, a match that starts late does not shift the ones after it.
+ */
+export function plannedStarts(timing: Timing, count: number): string[] | null {
+  const match = timing.startTime ? TIME_OF_DAY.exec(timing.startTime) : null;
+  if (!match) return null;
+  const start = Number(match[1]) * 60 + Number(match[2]);
+  const slot = (timing.durationMs + timing.breakMs) / MINUTE;
+  return Array.from({ length: count }, (_, index) => formatTime(start + index * slot));
+}
+
+/** Minutes since midnight as `HH:MM`, wrapping past midnight. */
+function formatTime(minutes: number): string {
+  const total = ((Math.round(minutes) % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
+}

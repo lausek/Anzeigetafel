@@ -52,7 +52,12 @@ export async function loadSession(): Promise<Session | null> {
 /** Projects stored by earlier versions lack the newer fields. */
 function complete(stored: Partial<Project>): Project {
   const empty = emptyProject();
-  const project = { ...empty, ...stored, sounds: { ...empty.sounds, ...stored.sounds } };
+  const project = {
+    ...empty,
+    ...stored,
+    sounds: { ...empty.sounds, ...stored.sounds },
+    timing: { ...empty.timing, ...stored.timing },
+  };
   return { ...project, groups: withPlanGroups(project.groups, project.plan) };
 }
 

@@ -28,6 +28,7 @@ import { alertDialog, confirmDialog, confirmReplace, importErrorMessage } from "
 import type { Game } from "./game";
 import { AnzeigetafelTile, demoState } from "./AnzeigetafelTile";
 import { parsePlan, withPlanGroups } from "./plan";
+import { parseTimeOfDay, plannedStarts } from "./schedule";
 import {
   decodeText,
   emptyProject,
@@ -71,6 +72,8 @@ export function SettingsView(props: {
   const hasGroups = () => props.project.groups.length > 0;
   /** The next free letter for a new group, or undefined once all are taken. */
   const nextGroup = () => GROUP_NAMES.find((name) => !props.project.groups.includes(name));
+  /** When each match starts, if the tournament has a start time. */
+  const starts = () => plannedStarts(props.project.timing, props.project.plan.length);
   let savedTimer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(savedTimer));
 
@@ -238,9 +241,14 @@ export function SettingsView(props: {
                 <li
                   style={{
                     display: "grid",
-                    "grid-template-columns": hasGroups()
-                      ? "2em 5em minmax(0, 1fr) auto minmax(0, 1fr) auto"
-                      : "2em minmax(0, 1fr) auto minmax(0, 1fr) auto",
+                    "grid-template-columns": [
+                      "2em",
+                      starts() && "3.5em",
+                      hasGroups() && "5em",
+                      "minmax(0, 1fr) auto minmax(0, 1fr) auto",
+                    ]
+                      .filter(Boolean)
+                      .join(" "),
                     "align-items": "center",
                     gap: "10px",
                   }}
@@ -254,6 +262,16 @@ export function SettingsView(props: {
                   >
                     {index + 1}
                   </span>
+                  <Show when={starts()}>
+                    {(times) => (
+                      <span
+                        title="Geplanter Beginn"
+                        style={{ color: color.muted, "font-variant-numeric": "tabular-nums" }}
+                      >
+                        {times()[index]}
+                      </span>
+                    )}
+                  </Show>
                   <Show when={hasGroups()}>
                     <Select
                       aria-label={`Spiel ${index + 1}, Gruppe`}
@@ -352,7 +370,11 @@ export function SettingsView(props: {
           </Muted>
         </Panel>
 
-        <ClockSettings game={props.game} />
+        <ClockSettings
+          game={props.game}
+          startTime={props.project.timing.startTime}
+          breakMs={props.project.timing.breakMs}
+        />
         <AnzeigetafelTile
           game={props.game}
           state={demoState(props.game.state().look, props.game.clock().durationMs)}
@@ -470,10 +492,10 @@ function SoundItem(props: { name: string; muted?: boolean; children: JSX.Element
   );
 }
 
-function ClockSettings(props: { game: Game }) {
+function ClockSettings(props: { game: Game; startTime: string | null; breakMs: number }) {
   const clock = () => props.game.clock();
   return (
-    <Panel title="Spielzeit" gap={14}>
+    <Panel title="Zeiten" gap={14}>
       <Columns template="1fr 1fr" gap={12}>
         <Field label="Spielzeit (Min.)">
           <TextInput
@@ -495,7 +517,39 @@ function ClockSettings(props: { game: Game }) {
             onChange={(e) => props.game.setEndingSoonSeconds(atLeast(0, e.currentTarget))}
           />
         </Field>
+        <Field label="Turnierbeginn (optional)">
+          <TextInput
+            placeholder="z. B. 10:00"
+            value={props.startTime ?? ""}
+            onChange={(e) => {
+              const input = e.currentTarget;
+              const text = input.value.trim();
+              const time = text ? parseTimeOfDay(text) : null;
+              // Something that is no time keeps the previous start time.
+              if (text && !time) {
+                input.value = props.startTime ?? "";
+                return;
+              }
+              props.game.setStartTime(time);
+              // Shows what was understood, e.g. "10" as "10:00".
+              input.value = time ?? "";
+            }}
+          />
+        </Field>
+        <Field label="Pause zwischen Spielen (Min.)">
+          <TextInput
+            type="number"
+            min="0"
+            max="60"
+            value={props.breakMs / 60_000}
+            onChange={(e) => props.game.setBreakMinutes(atLeast(0, e.currentTarget))}
+          />
+        </Field>
       </Columns>
+      <Muted>
+        Mit einem Turnierbeginn zeigt der Spielplan, wann jedes Spiel beginnt: Spielzeit und Pause
+        reihen sich aneinander.
+      </Muted>
     </Panel>
   );
 }
