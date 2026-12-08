@@ -73,7 +73,13 @@ function Regie(props: { saved: Session | null }) {
     props.saved?.project ?? (import.meta.env.DEV ? demoProject() : emptyProject()),
   );
   const game = createGame(project, setProject, props.saved?.clock ?? null);
-  const [view, setView] = createSignal<"start" | "live" | "settings">("start");
+  const [view, showView] = createSignal<"start" | "live" | "settings">("start");
+  /** Whether the user went past the start page, so it offers to go back to the project. */
+  const [leftStart, setLeftStart] = createSignal(false);
+  const setView = (next: "start" | "live" | "settings") => {
+    if (next !== "start") setLeftStart(true);
+    showView(next);
+  };
   const [saveFailed, setSaveFailed] = createSignal(false);
   const now = createNow();
   const [anzeigetafelSeenAt, setAnzeigetafelSeenAt] = createSignal(0);
@@ -180,7 +186,7 @@ function Regie(props: { saved: Session | null }) {
         <>
           {/* The start page stands on its own: it carries the title above its tiles. */}
           <Show when={view() !== "start"}>
-            <AppTitle />
+            <AppTitle onClick={() => setView("start")} />
             <div style={{ color: color.muted }}>{project.name}</div>
             <nav style={{ display: "flex", gap: "4px", "margin-left": "12px" }}>
               <NavTab active={view() === "live"} onClick={() => setView("live")}>
@@ -206,7 +212,7 @@ function Regie(props: { saved: Session | null }) {
           game={game}
           projectName={project.name}
           resumed={props.saved !== null}
-          hasPlan={project.plan.length > 0}
+          canContinue={project.plan.length > 0 || leftStart()}
           now={now()}
           onContinue={() => setView("live")}
           onCreate={async () => {
@@ -335,7 +341,8 @@ function StartView(props: {
   projectName: string;
   /** Whether a session from last time was restored. */
   resumed: boolean;
-  hasPlan: boolean;
+  /** Whether there is a project to go back to: one with a plan, or one the user worked on. */
+  canContinue: boolean;
   now: number;
   onContinue: () => void;
   onCreate: () => void;
@@ -355,7 +362,7 @@ function StartView(props: {
     >
       <AppTitle large />
 
-      <Show when={props.hasPlan}>
+      <Show when={props.canContinue}>
         <StartSection>
           <Heading size="large">{props.projectName}</Heading>
           <Muted>
@@ -391,14 +398,14 @@ function StartView(props: {
       </Show>
 
       <StartSection>
-        <Heading size="large">{props.hasPlan ? "Anderes Projekt" : "Projekt"}</Heading>
+        <Heading size="large">{props.canContinue ? "Anderes Projekt" : "Projekt"}</Heading>
         <Muted>
           Ein Projekt enthält den Spielplan und die Töne eines Turniers. Lege ein neues an oder lade
           ein gespeichertes Projekt (.anzeigetafel-Datei).
         </Muted>
         <Columns template="1fr 1fr" gap={12}>
           <Button
-            variant={props.hasPlan ? "default" : "start"}
+            variant={props.canContinue ? "default" : "start"}
             size="big"
             style={START_BUTTON}
             onClick={() => props.onCreate()}
@@ -427,18 +434,31 @@ function StartView(props: {
 
 /**
  * The app's icon and name: small in the top bar, large and centred above the start page's tiles,
- * where the top bar shows nothing.
+ * where the top bar shows nothing. In the top bar, a click on it goes back to the start page.
  */
-function AppTitle(props: { large?: boolean }) {
+function AppTitle(props: { large?: boolean; onClick?: () => void }) {
   const size = () => (props.large ? "48px" : "28px");
+  const inner = (): JSX.CSSProperties => ({
+    display: "inline-flex",
+    "align-items": "center",
+    gap: props.large ? "14px" : "10px",
+  });
+  const content = () => (
+    <>
+      <img
+        src={`${import.meta.env.BASE_URL}favicon.svg`}
+        alt=""
+        style={{ width: size(), height: size() }}
+      />
+      Anzeigetafel
+    </>
+  );
   return (
     <Heading
       as="h1"
       size={props.large ? "large" : "medium"}
       style={{
         display: "flex",
-        "align-items": "center",
-        gap: props.large ? "14px" : "10px",
         // Larger than the tiles' headings, as it names the whole app.
         ...(props.large && {
           "justify-content": "center",
@@ -447,12 +467,17 @@ function AppTitle(props: { large?: boolean }) {
         }),
       }}
     >
-      <img
-        src={`${import.meta.env.BASE_URL}favicon.svg`}
-        alt=""
-        style={{ width: size(), height: size() }}
-      />
-      Anzeigetafel
+      <Show when={props.onClick} fallback={<span style={inner()}>{content()}</span>}>
+        {(onClick) => (
+          <TextButton
+            title="Zur Startseite"
+            onClick={() => onClick()()}
+            style={{ ...inner(), font: "inherit", color: "inherit", padding: 0 }}
+          >
+            {content()}
+          </TextButton>
+        )}
+      </Show>
     </Heading>
   );
 }
