@@ -167,7 +167,7 @@ export function TeamsPanel(props: { project: Store<Project>; setProject: StoreSe
     if (progress) return `Suche ${progress.done + 1} von ${progress.total} …`;
     return (
       <>
-        Wappen laden (FuPa)
+        Wappen aktualisieren
         <Show when={unreachable()}>
           <span style={{ color: color.ending, "margin-left": "6px" }}>✗</span>
         </Show>
