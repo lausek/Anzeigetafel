@@ -67,12 +67,29 @@ export function Board(props: { state: GameState; now: number }) {
             width: "100%",
             display: "grid",
             "grid-template-columns": "1fr auto 1fr",
-            "grid-template-areas": `"home-name . away-name" "home-goals colon away-goals"`,
+            "grid-template-areas": `"title title title" "home-name . away-name" "home-goals colon away-goals" "penalties penalties penalties"`,
             "align-items": "center",
             "column-gap": "4cqmin",
             "row-gap": "1cqmin",
           }}
         >
+          <Show when={props.state.title}>
+            {(title) => (
+              <div
+                style={{
+                  "grid-area": "title",
+                  "margin-bottom": "2cqmin",
+                  "font-size": team(4),
+                  "font-weight": 700,
+                  "letter-spacing": "0.08em",
+                  "text-transform": "uppercase",
+                  color: palette().muted,
+                }}
+              >
+                {title()}
+              </div>
+            )}
+          </Show>
           <div style={name("home-name")}>
             <Crest url={props.state.home.crest} size={team(16)} />
             {props.state.home.name}
@@ -91,6 +108,21 @@ export function Board(props: { state: GameState; now: number }) {
             :
           </div>
           <div style={goals("away-goals")}>{props.state.away.goals}</div>
+          <Show when={props.state.penalties}>
+            {(penalties) => (
+              <div
+                style={{
+                  "grid-area": "penalties",
+                  "font-size": team(6),
+                  "font-weight": 700,
+                  "line-height": 1.1,
+                  color: palette().muted,
+                }}
+              >
+                Elfmeterschießen {penalties().home} : {penalties().away}
+              </div>
+            )}
+          </Show>
           <div style={name("away-name")}>
             <Crest url={props.state.away.crest} size={team(16)} />
             {props.state.away.name}

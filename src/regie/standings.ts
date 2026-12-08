@@ -27,14 +27,18 @@ export const goalDifference = (s: Standing) => s.goalsFor - s.goalsAgainst;
 
 /**
  * The tables of the tournament. Every match with a result counts, the one on the board too,
- * so the table moves live with its score. If any match has a group, there is one table per
- * group, in the order of `groups`, and matches without a group (e.g. finals) count for none.
- * Otherwise all matches make up one table.
+ * so the table moves live with its score. A named match, like a final, counts for none. If any
+ * match has a group, there is one table per group, in the order of `groups`, and matches without
+ * a group count for none. Otherwise all matches make up one table.
  */
-export function computeTables(plan: PlannedMatch[], groups: string[]): GroupTable[] {
-  if (!plan.some((match) => match.group)) return [{ group: null, standings: rank(plan) }];
+export function computeTables(
+  plan: readonly PlannedMatch[],
+  groups: readonly string[],
+): GroupTable[] {
+  const counted = plan.filter((match) => !match.name);
+  if (!counted.some((match) => match.group)) return [{ group: null, standings: rank(counted) }];
   return groups
-    .map((group) => ({ group, matches: plan.filter((match) => match.group === group) }))
+    .map((group) => ({ group, matches: counted.filter((match) => match.group === group) }))
     .filter(({ matches }) => matches.length > 0)
     .map(({ group, matches }) => ({ group, standings: rank(matches) }));
 }

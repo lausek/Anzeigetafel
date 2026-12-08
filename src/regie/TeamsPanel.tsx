@@ -5,7 +5,7 @@ import { bestFupaCrest } from "./crests";
 import { editCrest } from "./CrestSearch";
 import { confirmDialog } from "./Dialog";
 import type { Project } from "./project";
-import { isTeamName, type TeamEntry } from "./tournament";
+import { canNameTeam, type TeamEntry } from "./tournament";
 
 /** Names for new groups, in the order they are added. */
 const GROUP_NAMES = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
@@ -53,7 +53,7 @@ export function TeamsPanel(props: { project: Store<Project>; setProject: StoreSe
     props.setProject((s) => {
       for (const line of text.split(/\r?\n/)) {
         const name = line.trim();
-        if (!isTeamName(name) || s.teams.some((team) => team.name === name)) continue;
+        if (!canNameTeam(name) || s.teams.some((team) => team.name === name)) continue;
         const group = emptiestGroup(s.teams, s.groups);
         s.teams.push(group ? { name, group } : { name });
       }
@@ -63,7 +63,7 @@ export function TeamsPanel(props: { project: Store<Project>; setProject: StoreSe
   const rename = (team: TeamEntry, text: string): boolean => {
     const name = text.trim();
     if (name === team.name) return true;
-    if (!isTeamName(name) || isTaken(name)) return false;
+    if (!canNameTeam(name) || isTaken(name)) return false;
     const previous = team.name;
     props.setProject((s) => {
       const entry = s.teams.find((t) => t.name === previous);

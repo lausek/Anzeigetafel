@@ -8,6 +8,7 @@ import {
   Panel,
   Row,
   Select,
+  Switch as Toggle,
   TextButton,
   TextInput,
 } from "../ui";
@@ -15,10 +16,17 @@ import { alertDialog, confirmDialog } from "./Dialog";
 import { pickFiles } from "./files";
 import { moveEntry, planEntries } from "./entries";
 import type { Game } from "./game";
-import { parsePlan, withPlanGroups } from "./plan";
+import { isCsvCell, parsePlan, withPlanGroups } from "./plan";
 import { decodeText, type Project } from "./project";
+import { shownName, type ResolvedTeam } from "./references";
 import { plannedStarts } from "./schedule";
-import { generatePlan, matchesTeams, withPlanTeams } from "./tournament";
+import {
+  FINALS_NEED,
+  generateFinals,
+  generatePlan,
+  matchesTeams,
+  withPlanTeams,
+} from "./tournament";
 
 /** The id of the list of team names the plan's inputs suggest. */
 const TEAM_NAMES_ID = "plan-team-names";
@@ -27,6 +35,9 @@ const MINUTE = 60_000;
 
 /** The width of a match's group dropdown, which a break's length input lines up with. */
 const GROUP_WIDTH = "5rem";
+
+/** The width of a match's name, wide enough for "Spiel um Platz 3". */
+const NAME_WIDTH = "9.5rem";
 
 /** How long a new break lasts. */
 const DEFAULT_BREAK_MS = 15 * MINUTE;
@@ -43,6 +54,8 @@ export function PlanPanel(props: {
   game: Game;
 }) {
   const hasGroups = () => props.project.groups.length > 0;
+  /** Matches have names once there are finals, or someone named one in the CSV. */
+  const hasNames = () => props.project.plan.some((match) => match.name);
   /** The matches and breaks in the order they happen. */
   const entries = createMemo(() => planEntries(props.project.plan.length, props.project.breaks));
   /** When each match and break starts, if the tournament has a start time. */
@@ -61,7 +74,11 @@ export function PlanPanel(props: {
       return entry?.kind === "match" ? `Spiel ${entry.index + 1}` : "Pause";
     },
   });
-  const generated = createMemo(() => generatePlan(props.project.teams, props.project.groups));
+  const generated = createMemo(() =>
+    generatePlan(props.project.teams, props.project.groups, props.project.finals),
+  );
+  /** Whether the teams allow the finals (see `generateFinals`). */
+  const finalsPossible = () => generateFinals(props.project.teams, props.project.groups) !== null;
   const setMatch = (index: number, change: (match: Project["plan"][number]) => void) =>
     props.setProject((s) => change(s.plan[index]!));
 
@@ -91,7 +108,7 @@ export function PlanPanel(props: {
       !(await confirmDialog({
         title: "Vorgeschlagenen Spielplan übernehmen?",
         message: [
-          `Jedes Team spielt einmal gegen jedes andere${hasGroups() ? " seiner Gruppe" : ""}, ${plan.length} Spiele.`,
+          `Jedes Team spielt einmal gegen jedes andere${hasGroups() ? " seiner Gruppe" : ""}${plan.some((match) => match.name) ? ", danach die Finalrunde" : ""}, ${plan.length} Spiele.`,
           played > 0
             ? `Die Ergebnisse von ${played === 1 ? "einem Spiel" : `${played} Spielen`} gehen verloren.`
             : "Die bisherigen Spiele werden ersetzt, die Pausen bleiben an ihrem Platz.",
@@ -147,6 +164,7 @@ export function PlanPanel(props: {
       // Wide enough for "Pause", which a break shows in place of a number.
       "3em",
       starts() && "3.5em",
+      hasNames() && NAME_WIDTH,
       hasGroups() && GROUP_WIDTH,
       "minmax(0, 1fr) auto minmax(0, 1fr) auto",
     ]
@@ -157,7 +175,25 @@ export function PlanPanel(props: {
     <Panel
       title="Spielplan"
       actions={
-        <Row>
+        <Row gap={16}>
+          <span
+            title={
+              finalsPossible()
+                ? "Halbfinale, Spiel um Platz 3 und Finale nach den Gruppenspielen"
+                : FINALS_NEED
+            }
+          >
+            <Toggle
+              label="Finalrunde"
+              checked={props.project.finals}
+              disabled={!finalsPossible()}
+              onChange={(on) =>
+                props.setProject((s) => {
+                  s.finals = on;
+                })
+              }
+            />
+          </span>
           <Button variant="ghost" onClick={importCsv}>
             CSV einlesen
           </Button>
@@ -165,7 +201,8 @@ export function PlanPanel(props: {
             variant={generateBlocked() ? "ghost" : "start"}
             disabled={generateBlocked() !== null}
             title={
-              generateBlocked() ?? "Jedes Team spielt einmal gegen jedes andere seiner Gruppe."
+              generateBlocked() ??
+              `Jedes Team spielt einmal gegen jedes andere seiner Gruppe${props.project.finals && finalsPossible() ? ", danach die Finalrunde." : "."}`
             }
             onClick={generate}
           >
@@ -183,7 +220,7 @@ export function PlanPanel(props: {
           <Muted>
             Noch keine Spiele. Lass dir einen Spielplan aus den Teams vorschlagen, füge Spiele
             einzeln hinzu oder lies ihn aus einer CSV-Datei ein (eine Zeile pro Spiel, Team1;Team2,
-            optional mit Gruppe: Team1;Team2;A).
+            optional mit Gruppe und Name: Team1;Team2;A oder 1. Gruppe A;2. Gruppe B;;Halbfinale 1).
           </Muted>
         }
       >
@@ -218,6 +255,8 @@ export function PlanPanel(props: {
                       <MatchLine
                         index={match().index}
                         project={props.project}
+                        teams={props.game.resolved()[match().index]}
+                        hasNames={hasNames()}
                         start={starts()?.matches[match().index]}
                         onChange={(change) => setMatch(match().index, change)}
                         removeBlocked={isOnClock(match().index)}
@@ -231,7 +270,7 @@ export function PlanPanel(props: {
                         durationMs={props.project.breaks[pause().index]?.durationMs ?? 0}
                         start={starts()?.breaks[pause().index]}
                         hasStarts={starts() !== null}
-                        span={hasGroups() ? 4 : 3}
+                        span={3 + (hasGroups() ? 1 : 0) + (hasNames() ? 1 : 0)}
                         onDuration={(durationMs) =>
                           props.setProject((s) => {
                             s.breaks[pause().index]!.durationMs = durationMs;
@@ -293,6 +332,9 @@ const MUTED_NUMBER = {
 function MatchLine(props: {
   index: number;
   project: Store<Project>;
+  /** The match's teams, with their references resolved. */
+  teams: { home: ResolvedTeam; away: ResolvedTeam } | undefined;
+  hasNames: boolean;
   start: string | undefined;
   onChange: (change: (match: Project["plan"][number]) => void) => void;
   removeBlocked: boolean;
@@ -307,6 +349,27 @@ function MatchLine(props: {
         <span title="Geplanter Beginn" style={MUTED_NUMBER}>
           {props.start}
         </span>
+      </Show>
+      <Show when={props.hasNames}>
+        <TextInput
+          aria-label={`${label()}, Name`}
+          placeholder="Name"
+          title="Ein Spiel mit Namen, wie ein Finale, zählt für keine Tabelle. Andere Spiele können auf seinen Sieger und Verlierer verweisen."
+          value={match().name ?? ""}
+          onChange={(e) => {
+            const input = e.currentTarget;
+            const value = input.value.trim();
+            // A semicolon or line break would corrupt plan.csv.
+            if (!isCsvCell(value)) {
+              input.value = match().name ?? "";
+              return;
+            }
+            props.onChange((m) => {
+              if (value) m.name = value;
+              else delete m.name;
+            });
+          }}
+        />
       </Show>
       <Show when={props.project.groups.length > 0}>
         <Select
@@ -329,6 +392,7 @@ function MatchLine(props: {
         placeholder="Heim"
         list={TEAM_NAMES_ID}
         value={match().home}
+        {...refHint(props.teams?.home)}
         onInput={(e) => {
           const value = e.currentTarget.value;
           props.onChange((m) => {
@@ -342,6 +406,7 @@ function MatchLine(props: {
         placeholder="Gast"
         list={TEAM_NAMES_ID}
         value={match().away}
+        {...refHint(props.teams?.away)}
         onInput={(e) => {
           const value = e.currentTarget.value;
           props.onChange((m) => {
@@ -359,6 +424,23 @@ function MatchLine(props: {
       </TextButton>
     </>
   );
+}
+
+/**
+ * Sets a reference, like "1. Gruppe A", apart from a team's name, and tells on hover which team
+ * it stands for, or that it is not decided yet.
+ */
+function refHint(team: ResolvedTeam | undefined): {
+  title?: string;
+  style?: JSX.CSSProperties;
+} {
+  if (!team?.isRef) return {};
+  return {
+    title: team.team
+      ? `Steht fest: ${shownName(team)}`
+      : "Steht fest, sobald die Spiele davor gespielt sind.",
+    style: { "font-style": "italic" },
+  };
 }
 
 /** The lengths a break can be set to with one click. */

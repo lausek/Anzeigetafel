@@ -29,6 +29,8 @@ import { SettingsView } from "./SettingsView";
 import { planEntries, type PlannedBreak } from "./entries";
 import { plannedStarts, type Schedule } from "./schedule";
 import { computeTables, goalDifference, type Standing } from "./standings";
+import { crestOf, type Crests } from "./crests";
+import { isLevel, shownName, type ResolvedMatch, type ResolvedTeam } from "./references";
 import { setSoundLibrary } from "./sounds";
 import { loadSession, saveSession, type Session } from "./storage";
 import { StorageError } from "./StorageError";
@@ -157,6 +159,7 @@ function Regie(props: { saved: Session | null }) {
       s.current = next.current;
       s.groups = next.groups;
       s.teams = next.teams;
+      s.finals = next.finals;
       s.breaks = next.breaks;
       s.disabledSounds = next.disabledSounds;
       // Settings change leaf by leaf, so only what actually differs re-renders.
@@ -256,6 +259,8 @@ function Regie(props: { saved: Session | null }) {
               breaks={project.breaks}
               starts={plannedStarts(project.timing, project.plan.length, project.breaks)}
               groups={project.groups}
+              teams={game.resolved()}
+              crests={project.crests}
               current={game.current()}
               phase={game.clock().phase}
               onSelect={selectMatch}
@@ -461,6 +466,9 @@ function LiveMatch(props: { game: Game; now: number }) {
 
         <Stack gap={10} style={{ "align-items": "center" }}>
           <div style={{ "font-size": "15px", "font-weight": 600, color: phaseColor() }}>
+            <Show when={props.game.state().title}>
+              {(title) => <span style={{ color: color.fg }}>{title()} · </span>}
+            </Show>
             {PHASE_LABEL[clock().phase]}
           </div>
           <div style={{ ...BIG_NUMBER, "font-size": "clamp(56px, 6vw, 96px)", color: timeColor() }}>
@@ -501,7 +509,60 @@ function LiveMatch(props: { game: Game; now: number }) {
 
         <TeamControl game={props.game} side="away" label="Gast" />
       </Columns>
+      <Show when={props.game.state().penalties}>
+        {(penalties) => <Shootout game={props.game} penalties={penalties()} />}
+      </Show>
     </Panel>
+  );
+}
+
+/**
+ * The penalty shootout of a knockout match that ended level: each team's penalties, counted
+ * with a click. The winner goes through to the matches that refer to it.
+ */
+function Shootout(props: { game: Game; penalties: { home: number; away: number } }) {
+  const side = (side: Side, label: string) => (
+    <Row gap={6} style={{ "flex-wrap": "nowrap" }}>
+      <Button
+        variant="ghost"
+        size="small"
+        aria-label={`Einen Elfmeter von ${label} abziehen`}
+        disabled={props.penalties[side] === 0}
+        onClick={() => props.game.penalty(side, -1)}
+      >
+        −
+      </Button>
+      <Button
+        size="small"
+        aria-label={`Elfmeter für ${label}`}
+        onClick={() => props.game.penalty(side, 1)}
+      >
+        + Treffer
+      </Button>
+    </Row>
+  );
+  return (
+    <Columns
+      template="minmax(0, 1fr) auto minmax(0, 1fr)"
+      gap={24}
+      style={{
+        "align-items": "center",
+        "margin-top": "16px",
+        "padding-top": "16px",
+        "border-top": `1px solid ${color.line}`,
+      }}
+    >
+      <div style={{ "justify-self": "center" }}>{side("home", "Heim")}</div>
+      <Stack gap={4} style={{ "align-items": "center" }}>
+        <div style={{ "font-size": "14px", "font-weight": 600, color: color.muted }}>
+          Elfmeterschießen
+        </div>
+        <div style={{ ...BIG_NUMBER, "font-size": "36px" }}>
+          {props.penalties.home} : {props.penalties.away}
+        </div>
+      </Stack>
+      <div style={{ "justify-self": "center" }}>{side("away", "Gast")}</div>
+    </Columns>
   );
 }
 
@@ -563,6 +624,9 @@ function PlanTile(props: {
   /** When each match and break starts, if the tournament has a start time. */
   starts: Schedule | null;
   groups: string[];
+  /** The teams of each match, with their references resolved. */
+  teams: ResolvedMatch[];
+  crests: Crests;
   current: number;
   phase: Phase;
   onSelect: (index: number) => void;
@@ -601,6 +665,8 @@ function PlanTile(props: {
               plan={props.plan}
               breaks={props.breaks}
               starts={props.starts}
+              teams={props.teams}
+              crests={props.crests}
               current={props.current}
               phase={props.phase}
               onSelect={props.onSelect}
@@ -617,6 +683,8 @@ function PlanTable(props: {
   plan: PlannedMatch[];
   breaks: PlannedBreak[];
   starts: Schedule | null;
+  teams: ResolvedMatch[];
+  crests: Crests;
   current: number;
   phase: Phase;
   onSelect: (index: number) => void;
@@ -631,6 +699,27 @@ function PlanTable(props: {
   const entries = createMemo(() => planEntries(props.plan.length, props.breaks));
   const last = () => entries().length - 1;
   const hasGroups = () => props.plan.some((match) => match.group);
+  const hasNames = () => props.plan.some((match) => match.name);
+  /** A column for the group, or for the round once some matches have names, like the finals. */
+  const hasRound = () => hasGroups() || hasNames();
+  /** What the round column says about a match: its name, else its group. */
+  const round = (match: PlannedMatch) => {
+    if (match.name) return match.name;
+    if (!match.group) return "";
+    return hasNames() ? `Gruppe ${match.group}` : match.group;
+  };
+  const team = (resolved: ResolvedTeam | undefined, side: Side) => (
+    <Show when={resolved}>
+      {(resolved) => (
+        <TeamName
+          name={shownName(resolved())}
+          crest={resolved().team ? crestOf(props.crests, resolved().team!) : null}
+          pending={resolved().isRef && !resolved().team}
+          crestFirst={side === "away"}
+        />
+      )}
+    </Show>
+  );
   return (
     <table style={TABLE}>
       <thead>
@@ -639,10 +728,12 @@ function PlanTable(props: {
           <Show when={props.starts}>
             <Th title="Geplanter Beginn">Beginn</Th>
           </Show>
-          <Show when={hasGroups()}>
-            <Th>Gruppe</Th>
+          <Show when={hasRound()}>
+            <Th>{hasNames() ? "Runde" : "Gruppe"}</Th>
           </Show>
-          <Th>Begegnung</Th>
+          <Th style={{ "text-align": "right" }}>Heim</Th>
+          <Th style={COLUMN.versus} />
+          <Th>Gast</Th>
           <Th style={{ ...COLUMN.score, "font-weight": 500 }}>Ergebnis</Th>
           <Th>Status</Th>
           <Th />
@@ -677,7 +768,7 @@ function PlanTable(props: {
                         </td>
                       )}
                     </Show>
-                    <td colspan={hasGroups() ? 5 : 4} style={td({ color: color.muted })}>
+                    <td colspan={hasRound() ? 7 : 6} style={td({ color: color.muted })}>
                       Pause · {minutes()} Min.
                     </td>
                   </tr>
@@ -688,16 +779,39 @@ function PlanTable(props: {
                   <Show when={props.starts}>
                     {(starts) => <td style={td(COLUMN.time)}>{starts().matches[index()]}</td>}
                   </Show>
-                  <Show when={hasGroups()}>
-                    <td style={td()}>{match().group}</td>
+                  <Show when={hasRound()}>
+                    <td style={td()}>{round(match())}</td>
                   </Show>
-                  <td style={td()}>
-                    {match().home}{" "}
-                    <span style={{ color: color.muted, "font-size": "14px" }}>vs.</span>{" "}
-                    {match().away}
+                  <td style={td({ "text-align": "right" })}>
+                    {team(props.teams[index()]?.home, "home")}
                   </td>
+                  <td style={td({ ...COLUMN.versus, color: color.muted, "font-size": "14px" })}>
+                    vs.
+                  </td>
+                  <td style={td()}>{team(props.teams[index()]?.away, "away")}</td>
                   <td style={td({ ...COLUMN.score, color: undefined })}>
-                    {match().result ? `${match().result!.home} : ${match().result!.away}` : ""}
+                    <Show when={match().result}>
+                      {(result) => (
+                        <>
+                          {result().home} : {result().away}
+                          <Show when={!!match().name && isLevel(match()) && match().penalties}>
+                            {(penalties) => (
+                              <span
+                                title="im Elfmeterschießen"
+                                style={{
+                                  "margin-left": "6px",
+                                  color: color.muted,
+                                  "font-size": "13px",
+                                  "font-weight": 500,
+                                }}
+                              >
+                                ({penalties().home} : {penalties().away} i.E.)
+                              </span>
+                            )}
+                          </Show>
+                        </>
+                      )}
+                    </Show>
                   </td>
                   <td
                     style={td({
@@ -867,8 +981,49 @@ const COLUMN = {
     "font-variant-numeric": "tabular-nums",
   },
   status: { width: "8em", color: color.muted, "white-space": "nowrap" },
+  versus: { width: "1px", "padding-left": 0, "padding-right": 0, "text-align": "center" },
   action: { width: "5em", "text-align": "right" },
 } as const satisfies Record<string, JSX.CSSProperties>;
+
+/**
+ * A team in the game plan, with its crest beside the name, facing the "vs.". The crest is as high
+ * as the text, so it never makes the row higher. A reference that is not decided yet, like
+ * "Sieger Halbfinale 1", is set apart as a placeholder.
+ */
+function TeamName(props: {
+  name: string;
+  crest: string | null;
+  pending: boolean;
+  crestFirst: boolean;
+}) {
+  const crest = () => (
+    <Show when={props.crest}>
+      {(url) => (
+        <img
+          src={url()}
+          alt=""
+          style={{
+            width: "1em",
+            height: "1em",
+            "object-fit": "contain",
+            "vertical-align": "-0.15em",
+            [props.crestFirst ? "margin-right" : "margin-left"]: "8px",
+          }}
+        />
+      )}
+    </Show>
+  );
+  return (
+    <span
+      title={props.pending ? "Steht fest, sobald die Spiele davor gespielt sind." : undefined}
+      style={props.pending ? { color: color.muted, "font-style": "italic" } : undefined}
+    >
+      <Show when={props.crestFirst}>{crest()}</Show>
+      {props.name}
+      <Show when={!props.crestFirst}>{crest()}</Show>
+    </span>
+  );
+}
 
 /** A column heading that stays in view while the table scrolls. */
 function Th(props: { style?: JSX.CSSProperties; title?: string; children?: string }) {

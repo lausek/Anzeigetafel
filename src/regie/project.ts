@@ -29,8 +29,8 @@ export interface SoundFile {
  * extension `.anzeigetafel` (earlier versions saved `.zip`, which still loads):
  *
  *     manifest.json         `{ "version": 1 }`, the file format's version (see `PROJECT_VERSION`)
- *     plan.csv              one match per line, `Team1;Team2`, optionally `;Gruppe` (see `parsePlan`)
- *     settings.json         current match, groups, teams, breaks, disabled sounds, times and look (optional, see `Settings`)
+ *     plan.csv              one match per line, `Team1;Team2`, optionally `;Gruppe;Name` (see `parsePlan`)
+ *     settings.json         current match, groups, teams, finals, breaks, disabled sounds, times and look (optional, see `Settings`)
  *     crests.json           team name to its crest's file, e.g. `crests/1.png` (optional)
  *     crests/*.png          the club crests
  *     sounds/kickoff/*      one is picked at random when a match kicks off
@@ -62,6 +62,8 @@ export interface Settings {
    * files from before the teams were kept get theirs too.
    */
   teams: TeamEntry[];
+  /** Whether the suggested plan ends with the finals (see `generateFinals`). */
+  finals: boolean;
   /** The longer breaks between the matches of the plan. */
   breaks: PlannedBreak[];
   /** Kinds that play no sound at all, neither their own files nor the built-in one. */
@@ -94,6 +96,7 @@ export function emptyProject(name = "Neues Projekt"): Project {
     current: 0,
     groups: [],
     teams: [],
+    finals: false,
     breaks: [],
     disabledSounds: [],
     timing: { durationMs: 10 * MINUTE, endingSoonMs: MINUTE, startTime: null, breakMs: 0 },
@@ -104,7 +107,13 @@ export function emptyProject(name = "Neues Projekt"): Project {
 export function demoProject(): Project {
   const teams = DEMO_TEAMS.map((team) => ({ ...team }));
   const groups = [...DEMO_GROUPS];
-  return { ...emptyProject("Demo-Turnier"), teams, groups, plan: generatePlan(teams, groups) };
+  return {
+    ...emptyProject("Demo-Turnier"),
+    teams,
+    groups,
+    finals: true,
+    plan: generatePlan(teams, groups, true),
+  };
 }
 
 /**
@@ -126,8 +135,17 @@ interface Manifest {
 }
 
 export async function exportProject(project: Project): Promise<Blob> {
-  const { current, groups, teams, breaks, disabledSounds, timing, look } = project;
-  const settings: Settings = { current, groups, teams, breaks, disabledSounds, timing, look };
+  const { current, groups, teams, finals, breaks, disabledSounds, timing, look } = project;
+  const settings: Settings = {
+    current,
+    groups,
+    teams,
+    finals,
+    breaks,
+    disabledSounds,
+    timing,
+    look,
+  };
   const manifest: Manifest = { version: PROJECT_VERSION };
   const files: Zippable = {
     "manifest.json": strToU8(JSON.stringify(manifest, null, 2)),
@@ -266,11 +284,12 @@ function parseSettings(text: string, planLength: number): Settings {
   } catch {
     throw invalid;
   }
-  // Files from before groups, teams, breaks or disabled sounds have none.
+  // Files from before groups, teams, finals, breaks or disabled sounds have none.
   const {
     current,
     groups = [],
     teams = [],
+    finals = false,
     breaks = [],
     disabledSounds = [],
     timing,
@@ -295,6 +314,7 @@ function parseSettings(text: string, planLength: number): Settings {
   ) {
     throw invalid;
   }
+  if (typeof finals !== "boolean") throw invalid;
   if (
     !Array.isArray(breaks) ||
     !breaks.every(
@@ -332,6 +352,7 @@ function parseSettings(text: string, planLength: number): Settings {
     current,
     groups: groupNames,
     teams: uniqueTeams(teams, groupNames),
+    finals,
     breaks: breaks.map(({ after, durationMs }) => ({ after, durationMs })),
     disabledSounds: [...new Set(disabledSounds)],
     timing: {

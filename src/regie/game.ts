@@ -1,7 +1,8 @@
 import { createMemo, createStore, type Store, type StoreSetter } from "solid-js";
-import type { Clock, GameState, Look, Match, Phase, Team } from "../shared/state";
+import type { Clock, GameState, Look, Match, Phase, Score, Team } from "../shared/state";
 import { crestOf } from "./crests";
 import type { Project, SoundKind } from "./project";
+import { isLevel, resolvePlan, shownName } from "./references";
 import {
   playEndingSoon,
   playGameOver,
@@ -13,16 +14,24 @@ import {
 
 export type Side = "home" | "away";
 
-export interface Score {
-  home: number;
-  away: number;
-}
+export type { Score };
 
-/** A match of the game plan. Once it has been played, it carries its result. */
+/**
+ * A match of the game plan. Once it has been played, it carries its result. Its teams may be
+ * references to other matches' outcomes, e.g. "Sieger Halbfinale 1" (see `parseRef`).
+ */
 export interface PlannedMatch extends Match {
   /** The group the match belongs to, e.g. "A". Optional: most plans have no groups. */
   group?: string;
+  /**
+   * What the match is called, e.g. "Finale". Optional. A named match is a knockout match: it
+   * counts for no table, a draw goes to penalties, and other matches can refer to its winner
+   * and loser by its name.
+   */
+  name?: string;
   result?: Score;
+  /** The penalty shootout after a draw in a knockout match. */
+  penalties?: Score;
 }
 
 /** Where the clock of the current match stands. Its times live in the project. */
@@ -66,15 +75,40 @@ export function createGame(
     crest: crestOf(project.crests, name),
   });
 
+  /**
+   * Whether the match is over: it has a result and is not the one on the board, unless that one's
+   * clock ran out. Only settled matches decide the teams that references stand for.
+   */
+  const isSettled = (index: number) =>
+    !!project.plan[index]?.result && (index !== project.current || progress.phase === "over");
+
+  /** The teams of every match, with each reference resolved as far as it is decided. */
+  const resolved = createMemo(() => resolvePlan(project.plan, project.groups, isSettled));
+
+  /** The names to show for a match's teams. */
+  const shownTeams = (index: number): Match | null => {
+    const match = resolved()[index];
+    return match ? { home: shownName(match.home), away: shownName(match.away) } : null;
+  };
+
+  /** Whether the current match is a knockout match that ended level, to go to penalties. */
+  const isShootout = () => {
+    const match = project.plan[project.current];
+    return !!match?.name && isLevel(match) && (progress.phase === "over" || !!match.penalties);
+  };
+
   /** Everything the Anzeigetafel needs, as a plain object. */
   const state = createMemo<GameState>(() => {
     const match = project.plan[project.current];
-    const next = project.plan[project.current + 1];
+    const teams = shownTeams(project.current) ?? UNNAMED;
+    const penalties = isShootout() ? (match?.penalties ?? { home: 0, away: 0 }) : null;
     return {
-      home: team(match?.home ?? UNNAMED.home, match?.result?.home ?? 0),
-      away: team(match?.away ?? UNNAMED.away, match?.result?.away ?? 0),
+      title: match?.name?.trim() || null,
+      home: team(teams.home, match?.result?.home ?? 0),
+      away: team(teams.away, match?.result?.away ?? 0),
+      penalties: penalties && { ...penalties },
       clock: clock(),
-      next: next ? { home: next.home, away: next.away } : null,
+      next: shownTeams(project.current + 1),
       look: { ...project.look },
     };
   });
@@ -170,6 +204,8 @@ export function createGame(
   return {
     state,
     clock,
+    resolved,
+    isShootout,
     progress,
     current: () => project.current,
     start,
@@ -187,6 +223,12 @@ export function createGame(
         match.result[side] = Math.max(0, match.result[side] + delta);
       });
     },
+    /** Counts a penalty, or takes one back, in a knockout match that ended level. */
+    penalty: (side: Side, delta: 1 | -1) =>
+      updateMatch((match) => {
+        match.penalties ??= { home: 0, away: 0 };
+        match.penalties[side] = Math.max(0, match.penalties[side] + delta);
+      }),
     rename: (side: Side, name: string) =>
       updateMatch((match) => {
         match[side] = name;

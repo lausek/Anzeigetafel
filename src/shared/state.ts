@@ -1,7 +1,11 @@
 /** Everything the Anzeigetafel needs to render. The Regie always publishes it whole. */
 export interface GameState {
+  /** What the match is called, e.g. "Finale", or null for an ordinary match. */
+  title: string | null;
   home: Team;
   away: Team;
+  /** The penalty shootout of a knockout match that ended level, while it runs and after. */
+  penalties: Score | null;
   clock: Clock;
   /** The match after the current one, shown small on the Anzeigetafel. */
   next: Match | null;
@@ -33,6 +37,11 @@ export interface Look {
   /** Multipliers on the default font sizes. */
   teamScale: number;
   clockScale: number;
+}
+
+export interface Score {
+  home: number;
+  away: number;
 }
 
 export interface Match {
