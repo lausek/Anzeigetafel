@@ -198,7 +198,6 @@ export function SettingsView(props: SettingsProps) {
   );
 }
 
-/** A step's number and title, and what the step is for. */
 /**
  * A step of the page: its number, title and purpose, with the step's actions beside them, and
  * its content in a tile below. The title is the only one: the tile has none.
