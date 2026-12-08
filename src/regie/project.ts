@@ -1,8 +1,17 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "fflate";
 import type { Look } from "../shared/state";
 import type { PlannedMatch } from "./game";
-import { DEMO_PLAN, formatPlan, parsePlan, withPlanGroups } from "./plan";
-import { crestBytes, crestFromBytes, teamsOf, type Crests } from "./crests";
+import { formatPlan, parsePlan, withPlanGroups } from "./plan";
+import { crestBytes, crestFromBytes, type Crests } from "./crests";
+import {
+  DEMO_GROUPS,
+  DEMO_TEAMS,
+  generatePlan,
+  isTeamName,
+  teamsOf,
+  withPlanTeams,
+  type TeamEntry,
+} from "./tournament";
 import { isTimeOfDay } from "./schedule";
 
 export type SoundKind = "kickoff" | "goal" | "ending" | "over";
@@ -15,12 +24,12 @@ export interface SoundFile {
 }
 
 /**
- * Everything a tournament needs: the game plan and the sounds. Saved as a zip with the
+ * Everything a tournament needs: the teams, the game plan and the sounds. Saved as a zip with the
  * extension `.anzeigetafel` (earlier versions saved `.zip`, which still loads):
  *
  *     manifest.json         `{ "version": 1 }`, the file format's version (see `PROJECT_VERSION`)
  *     plan.csv              one match per line, `Team1;Team2`, optionally `;Gruppe` (see `parsePlan`)
- *     settings.json         current match, groups, disabled sounds, times and look (optional, see `Settings`)
+ *     settings.json         current match, groups, teams, disabled sounds, times and look (optional, see `Settings`)
  *     crests.json           team name to its crest's file, e.g. `crests/1.png` (optional)
  *     crests/*.png          the club crests
  *     sounds/kickoff/*      one is picked at random when a match kicks off
@@ -46,6 +55,12 @@ export interface Settings {
    * groups, which is the default: then nothing about groups shows up.
    */
   groups: string[];
+  /**
+   * The teams, which the game plan is generated from (see `generatePlan`). The plan may differ
+   * from them: it can be edited by hand. Importing a file adds every team the plan names, so
+   * files from before the teams were kept get theirs too.
+   */
+  teams: TeamEntry[];
   /** Kinds that play no sound at all, neither their own files nor the built-in one. */
   disabledSounds: SoundKind[];
   timing: Timing;
@@ -75,6 +90,7 @@ export function emptyProject(name = "Neues Projekt"): Project {
     crests: {},
     current: 0,
     groups: [],
+    teams: [],
     disabledSounds: [],
     timing: { durationMs: 10 * MINUTE, endingSoonMs: MINUTE, startTime: null, breakMs: 0 },
     look: { theme: "dark", teamScale: 1, clockScale: 1 },
@@ -82,8 +98,9 @@ export function emptyProject(name = "Neues Projekt"): Project {
 }
 
 export function demoProject(): Project {
-  const plan = DEMO_PLAN.map((match) => ({ ...match }));
-  return { ...emptyProject("Demo-Turnier"), plan, groups: withPlanGroups([], plan) };
+  const teams = DEMO_TEAMS.map((team) => ({ ...team }));
+  const groups = [...DEMO_GROUPS];
+  return { ...emptyProject("Demo-Turnier"), teams, groups, plan: generatePlan(teams, groups) };
 }
 
 /**
@@ -105,8 +122,8 @@ interface Manifest {
 }
 
 export async function exportProject(project: Project): Promise<Blob> {
-  const { current, groups, disabledSounds, timing, look } = project;
-  const settings: Settings = { current, groups, disabledSounds, timing, look };
+  const { current, groups, teams, disabledSounds, timing, look } = project;
+  const settings: Settings = { current, groups, teams, disabledSounds, timing, look };
   const manifest: Manifest = { version: PROJECT_VERSION };
   const files: Zippable = {
     "manifest.json": strToU8(JSON.stringify(manifest, null, 2)),
@@ -129,13 +146,14 @@ export async function exportProject(project: Project): Promise<Blob> {
 }
 
 /**
- * `crests.json` and the crest files. Only teams of the plan keep their crest: one that was
- * renamed or removed would otherwise stay in the project unseen.
+ * `crests.json` and the crest files. Only the teams and the teams of the plan keep their crest:
+ * one that was renamed or removed would otherwise stay in the project unseen.
  */
 function crestFiles(project: Project): Zippable {
   const index: Record<string, string> = {};
   const files: Zippable = {};
-  for (const team of teamsOf(project.plan)) {
+  const names = new Set([...project.teams.map((team) => team.name), ...teamsOf(project.plan)]);
+  for (const team of names) {
     const crest = project.crests[team];
     if (!crest) continue;
     const path = `crests/${Object.keys(index).length + 1}.png`;
@@ -178,6 +196,7 @@ export async function importProject(file: File): Promise<Project> {
     Object.assign(project, parseSettings(strFromU8(entries[settingsPath]!), project.plan.length));
   }
   project.groups = withPlanGroups(project.groups, project.plan);
+  project.teams = withPlanTeams(project.teams, project.plan);
   const crestsPath = paths.find((path) => /(^|\/)crests\.json$/i.test(path));
   if (crestsPath) project.crests = readCrests(entries, crestsPath);
   for (const path of paths) {
@@ -243,10 +262,11 @@ function parseSettings(text: string, planLength: number): Settings {
   } catch {
     throw invalid;
   }
-  // Files from before groups or disabled sounds have none.
+  // Files from before groups, teams or disabled sounds have none.
   const {
     current,
     groups = [],
+    teams = [],
     disabledSounds = [],
     timing,
     look,
@@ -256,6 +276,17 @@ function parseSettings(text: string, planLength: number): Settings {
   if (
     !Array.isArray(groups) ||
     !groups.every((g) => typeof g === "string" && g.trim() && !/[;\r\n]/.test(g))
+  ) {
+    throw invalid;
+  }
+  if (
+    !Array.isArray(teams) ||
+    !teams.every(
+      (team) =>
+        typeof team?.name === "string" &&
+        isTeamName(team.name) &&
+        (team.group === undefined || typeof team.group === "string"),
+    )
   ) {
     throw invalid;
   }
@@ -279,9 +310,11 @@ function parseSettings(text: string, planLength: number): Settings {
   ) {
     throw invalid;
   }
+  const groupNames = groups.map((g) => g.trim());
   return {
     current,
-    groups: groups.map((g) => g.trim()),
+    groups: groupNames,
+    teams: uniqueTeams(teams, groupNames),
     disabledSounds: [...new Set(disabledSounds)],
     timing: {
       durationMs: timing.durationMs,
@@ -291,6 +324,17 @@ function parseSettings(text: string, planLength: number): Settings {
     },
     look: { theme: look.theme, teamScale: look.teamScale, clockScale: look.clockScale },
   };
+}
+
+/** Each team once, by its trimmed name. A group that is not one of `groups` is dropped. */
+function uniqueTeams(teams: TeamEntry[], groups: string[]): TeamEntry[] {
+  const seen = new Set<string>();
+  return teams.flatMap(({ name, group }) => {
+    const trimmed = name.trim();
+    if (seen.has(trimmed)) return [];
+    seen.add(trimmed);
+    return group && groups.includes(group) ? [{ name: trimmed, group }] : [{ name: trimmed }];
+  });
 }
 
 function isNumber(value: unknown, min: number): value is number {

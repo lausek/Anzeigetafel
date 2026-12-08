@@ -1,23 +1,50 @@
-import { createEffect, createSignal, For, Match, Switch } from "solid-js";
-import { Button, color, Heading, Muted, radius, Row, Stack, TextButton, TextInput } from "../ui";
-import { crestFromUrl, searchFupa, type CrestCandidate } from "./crests";
+import { createEffect, createSignal, For, Match, Show, Switch } from "solid-js";
+import {
+  Button,
+  color,
+  Heading,
+  Muted,
+  radius,
+  Row,
+  Stack,
+  TextButton,
+  TextInput,
+  Warning,
+} from "../ui";
+import { crestFromFile, crestFromUrl, searchFupa, type CrestCandidate } from "./crests";
 import { MODAL_TITLE_ID, openModal } from "./Dialog";
+import { pickFiles } from "./files";
 
 /** How long typing has to pause before the search starts. */
 const DEBOUNCE_MS = 300;
 
-/** Searches FuPa for the crest of a team. Resolves to the crest, or null if none was picked. */
-export function searchCrest(team: string): Promise<string | null> {
-  return openModal<string | null>(null, (close) => <CrestSearch team={team} onPick={close} />, 520);
+/** What the user chose for a team's crest: a new one, or none (`crest` null). */
+export type CrestChoice = { crest: string | null };
+
+/**
+ * Everything about the crest of a team: search it on FuPa, upload an image, or remove it.
+ * Resolves to the choice, or undefined if the user cancelled.
+ */
+export function editCrest(team: string, hasCrest: boolean): Promise<CrestChoice | undefined> {
+  return openModal<CrestChoice | undefined>(
+    undefined,
+    (close) => <CrestSearch team={team} hasCrest={hasCrest} onChoose={close} />,
+    520,
+  );
 }
 
 type Search =
   { status: "idle" | "loading" | "failed" } | { status: "done"; results: CrestCandidate[] };
 
-function CrestSearch(props: { team: string; onPick: (crest: string | null) => void }) {
+function CrestSearch(props: {
+  team: string;
+  hasCrest: boolean;
+  onChoose: (choice: CrestChoice | undefined) => void;
+}) {
   const [query, setQuery] = createSignal(props.team);
   const [search, setSearch] = createSignal<Search>({ status: "idle" });
-  const [pickFailed, setPickFailed] = createSignal(false);
+  /** Why the last crest the user picked or uploaded could not be read. */
+  const [failure, setFailure] = createSignal<string | null>(null);
 
   createEffect(
     () => query().trim(),
@@ -46,12 +73,24 @@ function CrestSearch(props: { team: string; onPick: (crest: string | null) => vo
   );
 
   const pick = async (candidate: CrestCandidate) => {
-    setPickFailed(false);
+    setFailure(null);
     try {
-      props.onPick(await crestFromUrl(candidate.imageUrl));
+      props.onChoose({ crest: await crestFromUrl(candidate.imageUrl) });
     } catch (error) {
       console.error(error);
-      setPickFailed(true);
+      setFailure("Das Wappen ließ sich nicht laden.");
+    }
+  };
+
+  const upload = async () => {
+    const [file] = await pickFiles("image/*");
+    if (!file) return;
+    setFailure(null);
+    try {
+      props.onChoose({ crest: await crestFromFile(file) });
+    } catch (error) {
+      console.error(error);
+      setFailure(`${file.name} ist kein Bild, das der Browser lesen kann.`);
     }
   };
 
@@ -96,11 +135,26 @@ function CrestSearch(props: { team: string; onPick: (crest: string | null) => vo
           </Match>
         </Switch>
       </div>
-      <Row style={{ "justify-content": "space-between" }}>
-        <Muted>
-          {pickFailed() ? "Das Wappen ließ sich nicht laden." : "Wappen und Vereine von FuPa"}
-        </Muted>
-        <Button variant="ghost" onClick={() => props.onPick(null)}>
+      <Show
+        when={failure()}
+        fallback={<Muted>Wappen und Vereine von FuPa. Oder lade ein eigenes Bild hoch.</Muted>}
+      >
+        {(message) => <Warning>{message()}</Warning>}
+      </Show>
+      <Row>
+        <Button variant="ghost" onClick={upload}>
+          Bild hochladen
+        </Button>
+        <Show when={props.hasCrest}>
+          <Button variant="ghost" onClick={() => props.onChoose({ crest: null })}>
+            Wappen entfernen
+          </Button>
+        </Show>
+        <Button
+          variant="ghost"
+          style={{ "margin-left": "auto" }}
+          onClick={() => props.onChoose(undefined)}
+        >
           Abbrechen
         </Button>
       </Row>

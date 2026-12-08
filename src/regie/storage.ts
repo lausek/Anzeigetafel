@@ -1,6 +1,7 @@
 import type { ClockProgress } from "./game";
 import { withPlanGroups } from "./plan";
 import { emptyProject, type Project } from "./project";
+import { withPlanTeams } from "./tournament";
 
 /**
  * The open project and its running clock live in IndexedDB, so a reload or a crash picks up
@@ -58,7 +59,12 @@ function complete(stored: Partial<Project>): Project {
     sounds: { ...empty.sounds, ...stored.sounds },
     timing: { ...empty.timing, ...stored.timing },
   };
-  return { ...project, groups: withPlanGroups(project.groups, project.plan) };
+  return {
+    ...project,
+    groups: withPlanGroups(project.groups, project.plan),
+    // Sessions from before the teams were kept take the teams of the plan.
+    teams: stored.teams ?? withPlanTeams([], project.plan),
+  };
 }
 
 export async function saveSession({ project, clock }: Session): Promise<void> {
