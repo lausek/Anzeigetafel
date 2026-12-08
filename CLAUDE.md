@@ -21,11 +21,11 @@ A frontend-only scoreboard for football tournaments, opened in two windows on th
 (concept: https://github.com/lausek/AnzeigeSoftware/issues/2):
 
 - **Regie**: creates, imports and exports projects, runs the matches and plays the sounds.
-- **Tafel**: the scoreboard on the projector. It only renders the state the Regie publishes.
+- **Anzeigetafel**: the scoreboard on the projector. It only renders the state the Regie publishes.
 
 A **project** is a zip with the game plan (`plan.csv`, `Team1;Team2` per line) and the sound files.
 The Regie always publishes the full state through a `StateTransport` (BroadcastChannel for now).
-The countdown is sent as an end timestamp and the Tafel renders the clock itself.
+The countdown is sent as an end timestamp and the Anzeigetafel renders the clock itself.
 
 Rely only on long-supported browser APIs. Newer ones (`showSaveFilePicker`, Window Management,
 `setSinkId`, Wake Lock) are optional enhancements with a working fallback.
@@ -34,7 +34,7 @@ The old VB.NET desktop app is tagged `latest-legacy`.
 
 ## Dev
 
-Vite + TypeScript + Solid.js 2. `pnpm dev` starts the dev server; the Regie is `/`, the Tafel `/tafel.html`.
+Vite + TypeScript + Solid.js 2. `pnpm dev` starts the dev server; the Regie is `/`, the Anzeigetafel `/anzeigetafel.html`.
 
 ## Checks
 

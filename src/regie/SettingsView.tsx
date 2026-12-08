@@ -326,12 +326,12 @@ function atLeast(min: number, input: HTMLInputElement): number {
   return value;
 }
 
-/** How the Tafel looks. Also on the Live page, to adjust it during the tournament. */
+/** How the Anzeigetafel looks. Also on the Live page, to adjust it during the tournament. */
 export function LookSettings(props: { game: Game }) {
   const look = () => props.game.state().look;
   return (
     <section class="panel settings">
-      <h2 class="panel__title">Darstellung der Tafel</h2>
+      <h2 class="panel__title">Darstellung der Anzeigetafel</h2>
 
       <div class="field">
         Farben

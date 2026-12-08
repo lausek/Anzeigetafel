@@ -7,8 +7,8 @@ export default defineConfig({
   base: "./",
   build: {
     rollupOptions: {
-      // Two entry points: the Regie (operator) and the Tafel (display).
-      input: { regie: "index.html", tafel: "tafel.html" },
+      // Two entry points: the Regie (operator) and the Anzeigetafel (display).
+      input: { regie: "index.html", anzeigetafel: "anzeigetafel.html" },
     },
   },
 });

@@ -5,12 +5,12 @@ import { createNow } from "../shared/now";
 import type { GameState } from "../shared/state";
 import { createBroadcastChannelTransport } from "../shared/transport";
 import "../shared/base.css";
-import "./tafel.css";
+import "./anzeigetafel.css";
 
-/** How often the Tafel tells the Regie it is still there. */
+/** How often the Anzeigetafel tells the Regie it is still there. */
 const ANNOUNCE_INTERVAL_MS = 2000;
 
-function Tafel() {
+function Anzeigetafel() {
   const [state, setState] = createSignal<GameState | null>(null);
   const [cursorIdle, setCursorIdle] = createSignal(false);
   const now = createNow();
@@ -45,21 +45,24 @@ function Tafel() {
   };
 
   return (
-    <main class={["tafel", { "tafel--idle": cursorIdle() }]} onDblClick={toggleFullscreen}>
+    <main
+      class={["anzeigetafel", { "anzeigetafel--idle": cursorIdle() }]}
+      onDblClick={toggleFullscreen}
+    >
       <Show
         when={state()}
         fallback={
-          <div class="tafel__waiting">
-            <div class="tafel__waiting-title">Anzeigetafel</div>
-            <div class="tafel__waiting-text">Warte auf die Regie …</div>
+          <div class="anzeigetafel__waiting">
+            <div class="anzeigetafel__waiting-title">Anzeigetafel</div>
+            <div class="anzeigetafel__waiting-text">Warte auf die Regie …</div>
           </div>
         }
       >
         {(current) => <Board state={current()} now={now()} />}
       </Show>
-      <div class="tafel__hint">Doppelklick für Vollbild</div>
+      <div class="anzeigetafel__hint">Doppelklick für Vollbild</div>
     </main>
   );
 }
 
-render(() => <Tafel />, document.getElementById("root")!);
+render(() => <Anzeigetafel />, document.getElementById("root")!);
