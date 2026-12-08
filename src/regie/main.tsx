@@ -1002,7 +1002,9 @@ const COLUMN = {
   },
   time: { width: "4.5em", "font-variant-numeric": "tabular-nums" },
   score: {
+    // A minimum: the column grows to fit a result with its penalties, which never wraps.
     width: "6em",
+    "white-space": "nowrap",
     "text-align": "center",
     "font-weight": 700,
     "font-variant-numeric": "tabular-nums",
