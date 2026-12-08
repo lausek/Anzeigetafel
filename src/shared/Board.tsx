@@ -156,10 +156,10 @@ export function Board(props: { state: GameState; now: number }) {
         >
           {formatClock(left())}
           <Show when={phase() === "paused"}>
-            <Badge beside>Pause</Badge>
+            <Badge>Pause</Badge>
           </Show>
           <Show when={phase() === "over"}>
-            <Badge>Spielende</Badge>
+            <Badge>Ende</Badge>
           </Show>
         </div>
 
@@ -194,10 +194,10 @@ function Crest(props: { url: string | null; size: string }) {
 }
 
 /**
- * A label on the clock, out of the flow so showing it never moves the time. It sits above the
- * time, or `beside` it, outside the box.
+ * A label on the clock, like "Pause" or "Ende", out of the flow so showing it never moves the
+ * time. It sits beside the time, outside the box.
  */
-function Badge(props: { beside?: boolean; children: string }) {
+function Badge(props: { children: string }) {
   return (
     <span
       style={{
@@ -206,9 +206,9 @@ function Badge(props: { beside?: boolean; children: string }) {
         "font-weight": 700,
         "letter-spacing": "0.04em",
         "white-space": "nowrap",
-        ...(props.beside
-          ? { left: "calc(100% + 1cqmin)", top: "50%", transform: "translateY(-50%)" }
-          : { left: "50%", bottom: "calc(100% + 1cqmin)", transform: "translateX(-50%)" }),
+        left: "calc(100% + 1cqmin)",
+        top: "50%",
+        transform: "translateY(-50%)",
       }}
     >
       {props.children}
