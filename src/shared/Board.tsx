@@ -1,6 +1,7 @@
 import { createMemo, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { boardPalette } from "../ui";
 import { formatClock, isEndingSoon, remainingMs, type GameState } from "./state";
-import "./board.css";
 
 /**
  * The scoreboard itself. The Anzeigetafel renders it fullscreen, the Regie renders it as a
@@ -9,51 +10,139 @@ import "./board.css";
 export function Board(props: { state: GameState; now: number }) {
   const left = createMemo(() => remainingMs(props.state.clock, props.now));
   const endingSoon = createMemo(() => isEndingSoon(props.state.clock, props.now));
+  const palette = () => boardPalette[props.state.look.theme];
+  const phase = () => props.state.clock.phase;
+  /** Scales a size in container units by the team setting. */
+  const team = (cqmin: number) => `calc(${cqmin}cqmin * ${props.state.look.teamScale})`;
+
+  // Paused and over win over "ending soon": the clock stands still, so it must not pulse.
+  const clockColor = () =>
+    phase() === "paused"
+      ? palette().paused
+      : phase() === "over" || endingSoon()
+        ? palette().ending
+        : undefined;
+
+  const name = (area: string): JSX.CSSProperties => ({
+    "grid-area": area,
+    "align-self": "end",
+    "font-size": team(6),
+    "font-weight": 700,
+    "line-height": 1.1,
+    "text-align": "center",
+    "text-wrap": "balance",
+    "overflow-wrap": "anywhere",
+  });
+  const goals = (area: string): JSX.CSSProperties => ({
+    "grid-area": area,
+    "font-size": team(30),
+    "font-weight": 800,
+    "line-height": 1,
+    "text-align": "center",
+  });
 
   return (
-    <div class="board-frame">
+    <div style={{ "container-type": "size", width: "100%", height: "100%" }}>
       <div
-        class={["board", `board--${props.state.look.theme}`]}
         style={{
-          "--team-scale": props.state.look.teamScale,
-          "--clock-scale": props.state.look.clockScale,
+          width: "100%",
+          height: "100%",
+          display: "grid",
+          "grid-template-rows": "1fr auto auto",
+          "align-items": "center",
+          "justify-items": "center",
+          padding: "4cqmin 5cqmin",
+          background: palette().bg,
+          color: palette().fg,
+          "font-variant-numeric": "tabular-nums",
+          overflow: "hidden",
         }}
       >
-        <div class="board__score">
-          <div class="board__name board__name--home">{props.state.home.name}</div>
-          <div class="board__goals board__goals--home">{props.state.home.goals}</div>
-          <div class="board__colon">:</div>
-          <div class="board__goals board__goals--away">{props.state.away.goals}</div>
-          <div class="board__name board__name--away">{props.state.away.name}</div>
+        <div
+          style={{
+            width: "100%",
+            display: "grid",
+            "grid-template-columns": "1fr auto 1fr",
+            "grid-template-areas": `"home-name . away-name" "home-goals colon away-goals"`,
+            "align-items": "center",
+            "column-gap": "4cqmin",
+            "row-gap": "1cqmin",
+          }}
+        >
+          <div style={name("home-name")}>{props.state.home.name}</div>
+          <div style={goals("home-goals")}>{props.state.home.goals}</div>
+          <div
+            style={{
+              "grid-area": "colon",
+              "font-size": team(20),
+              "font-weight": 700,
+              "line-height": 1,
+              color: palette().muted,
+              transform: "translateY(-0.08em)",
+            }}
+          >
+            :
+          </div>
+          <div style={goals("away-goals")}>{props.state.away.goals}</div>
+          <div style={name("away-name")}>{props.state.away.name}</div>
         </div>
 
         <div
-          class={[
-            "board__clock",
-            {
-              "board__clock--ending": endingSoon(),
-              "board__clock--paused": props.state.clock.phase === "paused",
-              "board__clock--over": props.state.clock.phase === "over",
-            },
-          ]}
+          style={{
+            position: "relative",
+            padding: "0.5cqmin 4cqmin",
+            "border-top": `0.4cqmin solid ${palette().line}`,
+            "font-size": `calc(18cqmin * ${props.state.look.clockScale})`,
+            "font-weight": 700,
+            "line-height": 1.15,
+            color: clockColor(),
+            animation:
+              endingSoon() && phase() === "running" ? "pulse 1s ease-in-out infinite" : undefined,
+            transition: "color 0.3s, opacity 0.3s",
+          }}
         >
-          <span class="board__time">{formatClock(left())}</span>
-          <Show when={props.state.clock.phase === "paused"}>
-            <span class="board__badge">Pause</span>
+          {formatClock(left())}
+          <Show when={phase() === "paused"}>
+            <Badge beside>Pause</Badge>
           </Show>
-          <Show when={props.state.clock.phase === "over"}>
-            <span class="board__badge">Spielende</span>
+          <Show when={phase() === "over"}>
+            <Badge>Spielende</Badge>
           </Show>
         </div>
 
         <Show when={props.state.next}>
           {(next) => (
-            <div class="board__next">
+            <div
+              style={{ "margin-top": "2cqmin", "font-size": "2.8cqmin", color: palette().muted }}
+            >
               Nächstes Spiel: {next().home} vs. {next().away}
             </div>
           )}
         </Show>
       </div>
     </div>
+  );
+}
+
+/**
+ * A label on the clock, out of the flow so showing it never moves the time. It sits above the
+ * time, or `beside` it, outside the box.
+ */
+function Badge(props: { beside?: boolean; children: string }) {
+  return (
+    <span
+      style={{
+        position: "absolute",
+        "font-size": "0.2em",
+        "font-weight": 700,
+        "letter-spacing": "0.04em",
+        "white-space": "nowrap",
+        ...(props.beside
+          ? { left: "calc(100% + 1cqmin)", top: "50%", transform: "translateY(-50%)" }
+          : { left: "50%", bottom: "calc(100% + 1cqmin)", transform: "translateX(-50%)" }),
+      }}
+    >
+      {props.children}
+    </span>
   );
 }

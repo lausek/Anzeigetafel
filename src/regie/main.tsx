@@ -9,7 +9,7 @@ import {
   Show,
   snapshot,
 } from "solid-js";
-import { render } from "@solidjs/web";
+import { render, type JSX } from "@solidjs/web";
 import { createNow } from "../shared/now";
 import { formatClock, isEndingSoon, remainingMs, type Phase } from "../shared/state";
 import { createBroadcastChannelTransport } from "../shared/transport";
@@ -29,8 +29,21 @@ import { SettingsView } from "./SettingsView";
 import { setSoundLibrary } from "./sounds";
 import { loadSession, saveSession, type Session } from "./storage";
 import { StorageError } from "./StorageError";
-import "../shared/base.css";
-import "./regie.css";
+import {
+  Button,
+  color,
+  Columns,
+  Heading,
+  Muted,
+  Page,
+  Panel,
+  radius,
+  Row,
+  Stack,
+  TextButton,
+  TextInput,
+  Warning,
+} from "../ui";
 
 /** An Anzeigetafel counts as connected if it announced itself this recently. */
 const ANZEIGETAFEL_TIMEOUT_MS = 5000;
@@ -145,37 +158,33 @@ function Regie(props: { saved: Session | null }) {
   };
 
   return (
-    <div class="regie">
-      <header class="topbar">
-        {/* The start page stands on its own: its tile carries the name. */}
-        <Show when={view() !== "start"}>
-          <h1 class="topbar__title">Regie</h1>
-          <div class="topbar__project">{project.name}</div>
-          <nav class="topbar__nav">
-            <button
-              class={{ active: view() === "live" }}
-              aria-current={view() === "live" ? "page" : undefined}
-              onClick={() => setView("live")}
-            >
-              Live
-            </button>
-            <button
-              class={{ active: view() === "settings" }}
-              aria-current={view() === "settings" ? "page" : undefined}
-              onClick={() => setView("settings")}
-            >
-              Einstellungen
-            </button>
-          </nav>
-        </Show>
-        <Show when={saveFailed()}>
-          <p class="warning" role="alert">
-            Das Projekt ließ sich nicht im Browser speichern und ginge beim Neuladen verloren.
-            Speichere es unter „Einstellungen“ als Datei.
-          </p>
-        </Show>
-      </header>
-
+    <Page
+      header={
+        <>
+          {/* The start page stands on its own: its tile carries the name. */}
+          <Show when={view() !== "start"}>
+            <Heading as="h1" size="medium">
+              Regie
+            </Heading>
+            <div style={{ color: color.muted }}>{project.name}</div>
+            <nav style={{ display: "flex", gap: "4px", "margin-left": "12px" }}>
+              <NavTab active={view() === "live"} onClick={() => setView("live")}>
+                Live
+              </NavTab>
+              <NavTab active={view() === "settings"} onClick={() => setView("settings")}>
+                Einstellungen
+              </NavTab>
+            </nav>
+          </Show>
+          <Show when={saveFailed()}>
+            <Warning framed style={{ "margin-left": "auto" }}>
+              Das Projekt ließ sich nicht im Browser speichern und ginge beim Neuladen verloren.
+              Speichere es unter „Einstellungen“ als Datei.
+            </Warning>
+          </Show>
+        </>
+      }
+    >
       <Show when={view() === "start"}>
         <StartView
           game={game}
@@ -220,8 +229,8 @@ function Regie(props: { saved: Session | null }) {
         />
       </Show>
       <Show when={view() === "live"}>
-        <div class="live">
-          <div class="live__main">
+        <Columns template="minmax(0, 2fr) minmax(0, 1fr)" style={{ "min-height": 0 }}>
+          <Stack style={{ "min-height": 0 }}>
             <LiveMatch game={game} now={now()} />
             <PlanTable
               plan={project.plan}
@@ -229,8 +238,8 @@ function Regie(props: { saved: Session | null }) {
               phase={game.clock().phase}
               onSelect={selectMatch}
             />
-          </div>
-          <aside class="live__side">
+          </Stack>
+          <Stack style={{ "min-height": 0, "overflow-y": "auto" }}>
             <AnzeigetafelTile
               game={game}
               state={game.state()}
@@ -238,16 +247,36 @@ function Regie(props: { saved: Session | null }) {
               status={anzeigetafelConnected() ? "Verbunden" : "Nicht geöffnet"}
               overlay={
                 anzeigetafelConnected() ? undefined : (
-                  <button class="btn" onClick={openAnzeigetafel}>
-                    Anzeigetafel öffnen
-                  </button>
+                  <Button onClick={openAnzeigetafel}>Anzeigetafel öffnen</Button>
                 )
               }
             />
-          </aside>
-        </div>
+          </Stack>
+        </Columns>
       </Show>
-    </div>
+    </Page>
+  );
+}
+
+/** A page in the top bar's navigation. */
+function NavTab(props: { active: boolean; onClick: () => void; children: string }) {
+  return (
+    <TextButton
+      active={props.active}
+      aria-current={props.active ? "page" : undefined}
+      onClick={() => props.onClick()}
+      style={{
+        padding: "6px 12px",
+        "border-radius": radius.small,
+        ...(props.active && {
+          "font-weight": 600,
+          "text-decoration": "underline",
+          "text-underline-offset": "6px",
+        }),
+      }}
+    >
+      {props.children}
+    </TextButton>
   );
 }
 
@@ -270,133 +299,206 @@ function StartView(props: {
   const state = () => props.game.state();
   const left = () => formatClock(remainingMs(state().clock, props.now));
   return (
-    <div class="start">
+    <Stack
+      style={{
+        "justify-self": "center",
+        "align-self": "start",
+        width: "min(100%, 560px)",
+        "margin-top": "8vh",
+      }}
+    >
       <Show when={props.hasPlan}>
-        <section class="panel start__section">
-          <h2 class="start__title">{props.projectName}</h2>
-          <p class="muted">
+        <StartSection>
+          <Heading size="large">{props.projectName}</Heading>
+          <Muted>
             Spiel {props.game.current() + 1}: {state().home.name} vs. {state().away.name}
-          </p>
-          <ul class="start__status">
+          </Muted>
+          {/* The match state as separate values, divided by thin lines instead of commas. */}
+          <ul
+            style={{
+              display: "flex",
+              margin: 0,
+              padding: 0,
+              "list-style": "none",
+              "font-size": "18px",
+              "font-weight": 600,
+              "font-variant-numeric": "tabular-nums",
+            }}
+          >
             <li>
               {state().home.goals} : {state().away.goals}
             </li>
-            <li>{PHASE_LABEL[state().clock.phase]}</li>
-            <li>noch {left()}</li>
+            <li style={STATUS_DIVIDER}>{PHASE_LABEL[state().clock.phase]}</li>
+            <li style={STATUS_DIVIDER}>noch {left()}</li>
           </ul>
-          <button class="btn btn--big btn--start" onClick={() => props.onContinue()}>
+          <Button
+            variant="start"
+            size="big"
+            style={START_BUTTON}
+            onClick={() => props.onContinue()}
+          >
             {props.resumed ? "Fortsetzen" : "Loslegen"}
-          </button>
-        </section>
+          </Button>
+        </StartSection>
       </Show>
 
-      <section class="panel start__section">
-        <h2 class="start__title">{props.hasPlan ? "Anderes Projekt" : "Anzeigetafel"}</h2>
-        <p class="muted">
+      <StartSection>
+        <Heading size="large">{props.hasPlan ? "Anderes Projekt" : "Anzeigetafel"}</Heading>
+        <Muted>
           Ein Projekt enthält den Spielplan und die Töne eines Turniers. Lege ein neues an oder lade
           ein gespeichertes Projekt (.anzeigetafel-Datei).
-        </p>
-        <div class="start__actions">
-          <button
-            class={["btn btn--big", { "btn--start": !props.hasPlan }]}
+        </Muted>
+        <Columns template="1fr 1fr" gap={12}>
+          <Button
+            variant={props.hasPlan ? "default" : "start"}
+            size="big"
+            style={START_BUTTON}
             onClick={() => props.onCreate()}
           >
             Neues Projekt
-          </button>
-          <button class="btn btn--big" onClick={() => props.onLoad()}>
+          </Button>
+          <Button size="big" style={START_BUTTON} onClick={() => props.onLoad()}>
             Projekt laden
-          </button>
-        </div>
-      </section>
+          </Button>
+        </Columns>
+      </StartSection>
 
-      <section class="panel start__section">
-        <h2 class="panel__title">Ausprobieren</h2>
-        <p class="muted">
+      <StartSection>
+        <Heading>Ausprobieren</Heading>
+        <Muted>
           Die Demo bringt einen fertigen Spielplan mit. So lernst du Regie und Anzeigetafel kennen,
           bevor du dein eigenes Turnier einrichtest.
-        </p>
-        <button class="btn btn--ghost start__demo" onClick={() => props.onDemo()}>
+        </Muted>
+        <Button variant="ghost" style={{ "align-self": "start" }} onClick={() => props.onDemo()}>
           Demo starten
-        </button>
-      </section>
-    </div>
+        </Button>
+      </StartSection>
+    </Stack>
+  );
+}
+
+const STATUS_DIVIDER = {
+  "margin-left": "14px",
+  "padding-left": "14px",
+  "border-left": `1px solid ${color.line}`,
+} as const;
+
+const START_BUTTON = { padding: "18px 26px", "font-size": "22px" } as const;
+
+function StartSection(props: { children: JSX.Element }) {
+  return (
+    <Panel gap={14} style={{ padding: "28px" }}>
+      {props.children}
+    </Panel>
   );
 }
 
 /** The running match: both teams with their goals, and the clock in the middle. */
 function LiveMatch(props: { game: Game; now: number }) {
   const clock = () => props.game.clock();
+  const ending = () => isEndingSoon(clock(), props.now) || clock().phase === "over";
+  const phaseColor = () =>
+    ({ ready: color.muted, running: color.accent, paused: color.pause, over: color.ending })[
+      clock().phase
+    ];
+  const timeColor = () =>
+    clock().phase === "paused" ? color.pause : ending() ? color.ending : undefined;
   return (
-    <section class="panel match">
-      <TeamControl game={props.game} side="home" label="Heim" />
-
-      <div
-        class={[
-          "clock",
-          `clock--${clock().phase}`,
-          { "clock--ending": isEndingSoon(clock(), props.now) },
-        ]}
+    <Panel style={{ padding: "20px" }}>
+      <Columns
+        template="minmax(0, 1fr) auto minmax(0, 1fr)"
+        gap={24}
+        style={{ "align-items": "center" }}
       >
-        <div class="clock__phase">{PHASE_LABEL[clock().phase]}</div>
-        <div class="clock__time">{formatClock(remainingMs(clock(), props.now))}</div>
-        <button
-          class={["btn btn--big", clock().phase === "running" ? "btn--pause" : "btn--start"]}
-          disabled={clock().phase === "over"}
-          onClick={() => props.game.toggle()}
-        >
-          {clock().phase === "running"
-            ? "Pause"
-            : clock().phase === "paused"
-              ? "Weiter"
-              : "Anpfiff"}
-        </button>
-        <div class="clock__hint">Leertaste: Anpfiff / Pause</div>
-        <button
-          class="btn btn--ghost btn--small clock__reset"
-          disabled={clock().phase === "ready"}
-          onClick={async () => {
-            const confirmed = await confirmDialog({
-              title: "Uhr zurücksetzen?",
-              message: "Die Uhr springt auf die volle Spielzeit zurück. Die Tore bleiben stehen.",
-              confirmLabel: "Zurücksetzen",
-            });
-            if (confirmed) props.game.resetClock();
-          }}
-        >
-          Uhr zurücksetzen
-        </button>
-      </div>
+        <TeamControl game={props.game} side="home" label="Heim" />
 
-      <TeamControl game={props.game} side="away" label="Gast" />
-    </section>
+        <Stack gap={10} style={{ "align-items": "center" }}>
+          <div style={{ "font-size": "15px", "font-weight": 600, color: phaseColor() }}>
+            {PHASE_LABEL[clock().phase]}
+          </div>
+          <div style={{ ...BIG_NUMBER, "font-size": "clamp(56px, 6vw, 96px)", color: timeColor() }}>
+            {formatClock(remainingMs(clock(), props.now))}
+          </div>
+          <Button
+            variant={clock().phase === "running" ? "pause" : "start"}
+            size="big"
+            style={{ "min-width": "200px" }}
+            disabled={clock().phase === "over"}
+            onClick={() => props.game.toggle()}
+          >
+            {clock().phase === "running"
+              ? "Pause"
+              : clock().phase === "paused"
+                ? "Weiter"
+                : "Anpfiff"}
+          </Button>
+          <div style={{ "font-size": "13px", color: color.muted }}>Leertaste: Anpfiff / Pause</div>
+          {/* Kept well away from Anpfiff, so it is not hit by accident. */}
+          <Button
+            variant="ghost"
+            size="small"
+            style={{ "margin-top": "12px", color: color.muted }}
+            disabled={clock().phase === "ready"}
+            onClick={async () => {
+              const confirmed = await confirmDialog({
+                title: "Uhr zurücksetzen?",
+                message: "Die Uhr springt auf die volle Spielzeit zurück. Die Tore bleiben stehen.",
+                confirmLabel: "Zurücksetzen",
+              });
+              if (confirmed) props.game.resetClock();
+            }}
+          >
+            Uhr zurücksetzen
+          </Button>
+        </Stack>
+
+        <TeamControl game={props.game} side="away" label="Gast" />
+      </Columns>
+    </Panel>
   );
 }
+
+const BIG_NUMBER = {
+  "font-weight": 800,
+  "line-height": 1,
+  "font-variant-numeric": "tabular-nums",
+} as const;
 
 function TeamControl(props: { game: Game; side: Side; label: string }) {
   const team = () => props.game.state()[props.side];
   return (
-    <div class="team">
-      <input
-        class="team__name"
+    <Stack gap={10}>
+      <TextInput
+        bare
         aria-label={props.label}
         value={team().name}
         onInput={(e) => props.game.rename(props.side, e.currentTarget.value)}
+        style={{ "font-size": "20px", "font-weight": 700, "text-align": "center" }}
       />
-      <div class="team__goals">{team().goals}</div>
-      <div class="team__buttons">
-        <button
-          class="btn btn--ghost"
+      <div
+        style={{ ...BIG_NUMBER, "font-size": "clamp(56px, 6vw, 104px)", "text-align": "center" }}
+      >
+        {team().goals}
+      </div>
+      <Row style={{ "flex-wrap": "nowrap", "align-items": "stretch" }}>
+        <Button
+          variant="ghost"
+          style={{ color: color.muted }}
           title={`Ein Tor von ${props.label} abziehen`}
           disabled={team().goals === 0}
           onClick={() => props.game.goal(props.side, -1)}
         >
           − Korrektur
-        </button>
-        <button class="btn btn--goal" onClick={() => props.game.goal(props.side, 1)}>
+        </Button>
+        <Button
+          variant="goal"
+          style={{ flex: 1, padding: "14px", "font-size": "20px", "font-weight": 800 }}
+          onClick={() => props.game.goal(props.side, 1)}
+        >
           + Tor
-        </button>
-      </div>
-    </div>
+        </Button>
+      </Row>
+    </Stack>
   );
 }
 
@@ -415,65 +517,123 @@ function PlanTable(props: {
     return "";
   };
 
+  const last = () => props.plan.length - 1;
   return (
-    <section class="panel schedule">
-      <div class="panel__head">
-        <h2 class="panel__title">Spielplan</h2>
-        <button
-          class="btn btn--ghost btn--small"
+    <Panel
+      title="Spielplan"
+      actions={
+        <Button
+          variant="ghost"
+          size="small"
           disabled={!hasNext()}
           onClick={() => props.onSelect(props.current + 1)}
         >
           Nächstes Spiel
-        </button>
-      </div>
+        </Button>
+      }
+      style={{ flex: 1, "min-height": 0 }}
+    >
       <Show
         when={props.plan.length > 0}
-        fallback={<p class="muted">Noch keine Spiele. Lege sie unter „Einstellungen“ an.</p>}
+        fallback={<Muted>Noch keine Spiele. Lege sie unter „Einstellungen“ an.</Muted>}
       >
-        <div class="schedule__scroll">
-          <table class="schedule__table">
+        <div style={{ "min-height": 0, "overflow-y": "auto", margin: "0 -16px -16px" }}>
+          <table style={{ width: "100%", "border-collapse": "collapse", "font-size": "15px" }}>
             <thead>
               <tr>
-                <th class="schedule__number">#</th>
-                <th>Begegnung</th>
-                <th class="schedule__score">Ergebnis</th>
-                <th>Status</th>
-                <th />
+                <Th style={{ ...COLUMN.number, color: color.muted }}>#</Th>
+                <Th>Begegnung</Th>
+                <Th style={{ ...COLUMN.score, "font-weight": 500 }}>Ergebnis</Th>
+                <Th>Status</Th>
+                <Th />
               </tr>
             </thead>
             <tbody>
               <For each={props.plan} keyed={false}>
-                {(match, index) => (
-                  <tr
-                    class={{
-                      "schedule__row--current": index === props.current,
-                      "schedule__row--done": index !== props.current && !!match().result,
-                    }}
-                  >
-                    <td class="schedule__number">{index + 1}</td>
-                    <td>
-                      {match().home} <span class="muted">vs.</span> {match().away}
-                    </td>
-                    <td class="schedule__score">
-                      {match().result ? `${match().result!.home} : ${match().result!.away}` : ""}
-                    </td>
-                    <td class="schedule__status">{status(index, match())}</td>
-                    <td class="schedule__action">
-                      <Show when={index !== props.current}>
-                        <button class="link" onClick={() => props.onSelect(index)}>
-                          Laden
-                        </button>
-                      </Show>
-                    </td>
-                  </tr>
-                )}
+                {(match, index) => {
+                  const isCurrent = () => index === props.current;
+                  const isDone = () => !isCurrent() && !!match().result;
+                  const td = (style?: JSX.CSSProperties): JSX.CSSProperties => ({
+                    padding: "10px 16px",
+                    "border-bottom": index === last() ? 0 : `1px solid ${color.line}`,
+                    background: isCurrent() ? color.panel2 : undefined,
+                    color: isDone() ? color.muted : undefined,
+                    ...style,
+                  });
+                  return (
+                    <tr>
+                      <td style={td(COLUMN.number)}>{index + 1}</td>
+                      <td style={td()}>
+                        {match().home}{" "}
+                        <span style={{ color: color.muted, "font-size": "14px" }}>vs.</span>{" "}
+                        {match().away}
+                      </td>
+                      <td style={td({ ...COLUMN.score, color: undefined })}>
+                        {match().result ? `${match().result!.home} : ${match().result!.away}` : ""}
+                      </td>
+                      <td
+                        style={td({
+                          ...COLUMN.status,
+                          ...(isCurrent() && { color: color.fg, "font-weight": 600 }),
+                        })}
+                      >
+                        {status(index, match())}
+                      </td>
+                      <td style={td(COLUMN.action)}>
+                        <Show when={!isCurrent()}>
+                          <TextButton underline onClick={() => props.onSelect(index)}>
+                            Laden
+                          </TextButton>
+                        </Show>
+                      </td>
+                    </tr>
+                  );
+                }}
               </For>
             </tbody>
           </table>
         </div>
       </Show>
-    </section>
+    </Panel>
+  );
+}
+
+const COLUMN = {
+  number: {
+    width: "2.5em",
+    color: color.muted,
+    "text-align": "right",
+    "font-variant-numeric": "tabular-nums",
+  },
+  score: {
+    width: "6em",
+    "text-align": "center",
+    "font-weight": 700,
+    "font-variant-numeric": "tabular-nums",
+  },
+  status: { width: "8em", color: color.muted, "white-space": "nowrap" },
+  action: { width: "5em", "text-align": "right" },
+} as const satisfies Record<string, JSX.CSSProperties>;
+
+/** A column heading that stays in view while the table scrolls. */
+function Th(props: { style?: JSX.CSSProperties; children?: string }) {
+  return (
+    <th
+      style={{
+        position: "sticky",
+        top: 0,
+        padding: "8px 16px",
+        background: color.panel,
+        "border-bottom": `1px solid ${color.line}`,
+        color: color.muted,
+        "font-size": "13px",
+        "font-weight": 500,
+        "text-align": "left",
+        ...props.style,
+      }}
+    >
+      {props.children}
+    </th>
   );
 }
 
