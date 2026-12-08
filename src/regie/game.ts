@@ -7,6 +7,8 @@ import {
   playGameOver,
   playGoal,
   playKickoff,
+  setEndingSoonPaused,
+  stopEndingSoon,
   stopGoal,
   stopSounds,
 } from "./sounds";
@@ -97,6 +99,7 @@ export function createGame(
     if (phase !== "ready" && phase !== "paused") return;
     // Only the first start is a kickoff, resuming after a pause is not.
     if (phase === "ready" && soundOn("kickoff")) playKickoff();
+    setEndingSoonPaused(false);
     setProgress((p) => {
       p.phase = "running";
       p.endsAt = Date.now() + remainingMs;
@@ -118,6 +121,8 @@ export function createGame(
       p.remainingMs = Math.max(0, endsAt - Date.now());
       p.endsAt = null;
     });
+    // The "ending soon" loop keeps going through the pause, only quieter.
+    setEndingSoonPaused(true);
   };
 
   const resetClock = () => {
@@ -136,6 +141,9 @@ export function createGame(
       s.current = index;
     });
   };
+
+  /** Puts the match after the current one on the board, past the plan's end an unnamed one. */
+  const nextMatch = () => loadMatch(project.current + 1);
 
   /** Removes a match from the plan. The match on the board stays, unless it is the one removed. */
   const removeMatch = (index: number) => {
@@ -160,6 +168,8 @@ export function createGame(
         p.endsAt = null;
         p.remainingMs = 0;
       });
+      // The loop ends with the match, whether or not the final whistle sounds.
+      stopEndingSoon();
       if (soundOn("over")) playGameOver();
     } else if (left <= endingSoonMs && !endingSoonPlayed) {
       endingSoonPlayed = true;
@@ -176,6 +186,7 @@ export function createGame(
     pause,
     resetClock,
     loadMatch,
+    nextMatch,
     removeMatch,
     tick,
     toggle: () => (progress.phase === "running" ? pause() : start()),
