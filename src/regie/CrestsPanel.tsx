@@ -19,8 +19,6 @@ export function CrestsPanel(props: { project: Store<Project>; setProject: StoreS
 
   /** How far filling in the missing crests got, while it runs. */
   const [filling, setFilling] = createSignal<{ done: number; total: number } | null>(null);
-  /** What the last fill found, e.g. "5 Wappen gefunden, 2 ohne Treffer." */
-  const [fillReport, setFillReport] = createSignal("");
   const abort = new AbortController();
   onCleanup(() => abort.abort());
 
@@ -30,26 +28,19 @@ export function CrestsPanel(props: { project: Store<Project>; setProject: StoreS
    */
   const fillMissing = async () => {
     const missing = teams().filter((team) => !props.project.crests[team]);
-    let found = 0;
-    let failed = 0;
-    setFillReport("");
     // One after another, so FuPa is not flooded with requests.
     for (const [index, team] of missing.entries()) {
       setFilling({ done: index, total: missing.length });
       try {
         const crest = await bestFupaCrest(team, abort.signal);
         if (abort.signal.aborted) return;
-        if (!crest) continue;
-        setCrest(team, crest);
-        found++;
+        if (crest) setCrest(team, crest);
       } catch (error) {
         if (abort.signal.aborted) return;
         console.error(`Das Wappen von ${team} ließ sich nicht von FuPa laden.`, error);
-        failed++;
       }
     }
     setFilling(null);
-    setFillReport(fillSummary(found, missing.length - found - failed, failed));
   };
 
   const fillLabel = () => {
@@ -94,9 +85,6 @@ export function CrestsPanel(props: { project: Store<Project>; setProject: StoreS
         Optional. Ein Team ohne Wappen zeigt nur seinen Namen. „Laden (FuPa)“ nimmt für jedes Team
         ohne Wappen den besten Treffer, mit „Suchen“ wählst du einen anderen.
       </Muted>
-      <Show when={fillReport()}>
-        <Muted>{fillReport()}</Muted>
-      </Show>
       <Show when={teams().length > 0} fallback={<Muted>Der Spielplan hat noch keine Teams.</Muted>}>
         <Stack gap={6}>
           <For each={teams()}>
@@ -155,11 +143,4 @@ function CrestThumbnail(props: { url: string | undefined }) {
       {(url) => <img src={url()} alt="" style={{ ...box, "object-fit": "contain" }} />}
     </Show>
   );
-}
-
-function fillSummary(found: number, notFound: number, failed: number): string {
-  const parts = [found === 1 ? "1 Wappen gefunden" : `${found} Wappen gefunden`];
-  if (notFound > 0) parts.push(`${notFound} ohne Treffer`);
-  if (failed > 0) parts.push(`${failed} nicht erreichbar`);
-  return `${parts.join(", ")}.`;
 }
