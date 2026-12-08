@@ -260,3 +260,64 @@ export function crestFromBytes(bytes: Uint8Array): string {
 export function crestOf(crests: Crests, team: string): string | null {
   return crests[team.trim()] ?? null;
 }
+
+/** Crests are scaled down to this size to find their color: enough for its areas, and fast. */
+const COLOR_SCAN_SIZE = 64;
+
+/** Below this alpha a pixel is left out of the color: the crest's edge is blended. */
+const OPAQUE = 200;
+
+/** Pixels whose channels differ by less than this are grey, white or black: no club color. */
+const MIN_CHROMA = 48;
+
+/** The club color needs at least this share of the crest's pixels. */
+const MIN_SHARE = 0.04;
+
+/**
+ * The club's color, read from its crest on this machine: the most common color that is neither
+ * white, black nor grey, as `#rrggbb`. Null for a crest of only those, like a black and white one.
+ *
+ * Similar colors count together, so the shades of one area, like a gradient or the blur of its
+ * edge, add up to one color, whose average is the result.
+ */
+export async function crestColor(crest: string): Promise<string | null> {
+  const image = new Image();
+  image.src = crest;
+  await image.decode();
+  const scale = COLOR_SCAN_SIZE / Math.max(image.naturalWidth, image.naturalHeight, 1);
+  const { data, width, height } = drawOnCanvas(
+    image,
+    Math.round(image.naturalWidth * scale),
+    Math.round(image.naturalHeight * scale),
+  ).getImageData(0, 0, COLOR_SCAN_SIZE, COLOR_SCAN_SIZE);
+
+  const bins = new Map<number, { count: number; r: number; g: number; b: number }>();
+  let opaque = 0;
+  for (let pixel = 0; pixel < width * height; pixel++) {
+    const [r, g, b, a] = [
+      data[pixel * 4]!,
+      data[pixel * 4 + 1]!,
+      data[pixel * 4 + 2]!,
+      data[pixel * 4 + 3]!,
+    ];
+    if (a < OPAQUE) continue;
+    opaque++;
+    if (Math.max(r, g, b) - Math.min(r, g, b) < MIN_CHROMA) continue;
+    // 8 steps per channel.
+    const key = ((r >> 5) << 6) | ((g >> 5) << 3) | (b >> 5);
+    const bin = bins.get(key) ?? { count: 0, r: 0, g: 0, b: 0 };
+    bin.count++;
+    bin.r += r;
+    bin.g += g;
+    bin.b += b;
+    bins.set(key, bin);
+  }
+  let best: { count: number; r: number; g: number; b: number } | undefined;
+  for (const bin of bins.values()) if (!best || bin.count > best.count) best = bin;
+  if (!best || best.count < opaque * MIN_SHARE) return null;
+  const hex = (sum: number) =>
+    Math.round(sum / best.count)
+      .toString(16)
+      .padStart(2, "0");
+  return `#${hex(best.r)}${hex(best.g)}${hex(best.b)}`;
+}

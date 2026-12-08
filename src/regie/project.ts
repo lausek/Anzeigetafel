@@ -1,5 +1,5 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "fflate";
-import type { Look } from "../shared/state";
+import { LAYOUTS, type Look } from "../shared/state";
 import type { PlannedMatch } from "./game";
 import { formatPlan, parsePlan, withPlanGroups } from "./plan";
 import { parseRef } from "./references";
@@ -99,7 +99,7 @@ export function emptyProject(name = "Neues Projekt"): Project {
     breaks: [],
     disabledSounds: [],
     timing: { durationMs: 10 * MINUTE, endingSoonMs: MINUTE, startTime: null, breakMs: 0 },
-    look: { theme: "dark", teamScale: 1, clockScale: 1 },
+    look: { layout: "classic", theme: "dark", teamScale: 1, clockScale: 1 },
   };
 }
 
@@ -311,7 +311,9 @@ function parseSettings(text: string, planLength: number): Settings {
       (team) =>
         typeof team?.name === "string" &&
         isTeamName(team.name) &&
-        (team.group === undefined || typeof team.group === "string"),
+        (team.group === undefined || typeof team.group === "string") &&
+        (team.code === undefined || isTeamCode(team.code)) &&
+        (team.color === undefined || isColor(team.color)),
     )
   ) {
     throw invalid;
@@ -361,19 +363,43 @@ function parseSettings(text: string, planLength: number): Settings {
       startTime,
       breakMs,
     },
-    look: { theme: look.theme, teamScale: look.teamScale, clockScale: look.clockScale },
+    look: {
+      // Files from before the layouts have none, and a layout a newer Regie added shows the
+      // classic one.
+      layout: LAYOUTS.includes(look.layout) ? look.layout : "classic",
+      theme: look.theme,
+      teamScale: look.teamScale,
+      clockScale: look.clockScale,
+    },
   };
 }
 
 /** Each team once, by its trimmed name. A group that is not one of `groups` is dropped. */
 function uniqueTeams(teams: TeamEntry[], groups: string[]): TeamEntry[] {
   const seen = new Set<string>();
-  return teams.flatMap(({ name, group }) => {
+  return teams.flatMap(({ name, group, code, color }) => {
     const trimmed = name.trim();
     if (seen.has(trimmed)) return [];
     seen.add(trimmed);
-    return group && groups.includes(group) ? [{ name: trimmed, group }] : [{ name: trimmed }];
+    return [
+      {
+        name: trimmed,
+        ...(group && groups.includes(group) && { group }),
+        ...(code && { code }),
+        ...(color && { color }),
+      },
+    ];
   });
+}
+
+/** A team's code typed in by hand: one to four capital letters or digits. */
+export function isTeamCode(code: unknown): code is string {
+  return typeof code === "string" && /^[A-Z0-9ÄÖÜ]{1,4}$/.test(code);
+}
+
+/** A color as `#rrggbb`. */
+export function isColor(color: unknown): color is string {
+  return typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color);
 }
 
 function isNumber(value: unknown, min: number): value is number {

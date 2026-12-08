@@ -17,6 +17,10 @@ export interface Team {
   goals: number;
   /** The club crest as an image URL, or null for a team without one. */
   crest: string | null;
+  /** A short code for the team, e.g. "KIR", unique within the tournament. */
+  code: string;
+  /** The club's color as `#rrggbb`, or null when it is not known. */
+  color: string | null;
 }
 
 export type Phase = "ready" | "running" | "paused" | "over";
@@ -34,7 +38,20 @@ export interface Clock {
   endingSoonMs: number;
 }
 
+/**
+ * How the board arranges the match:
+ *
+ *     classic  the names above the goals, the clock below
+ *     halves   the screen split into the two clubs' colors, the clock on top
+ *     row      each team's crest and name beside its goals, in one row
+ *     codes    each team as a card in its club color with its code, in one row
+ */
+export type Layout = "classic" | "halves" | "row" | "codes";
+
+export const LAYOUTS: readonly Layout[] = ["classic", "halves", "row", "codes"];
+
 export interface Look {
+  layout: Layout;
   theme: "dark" | "light";
   /** Multipliers on the default font sizes. */
   teamScale: number;

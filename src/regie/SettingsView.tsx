@@ -71,7 +71,10 @@ export function SettingsView(props: {
   /** Replaces the whole project, e.g. after loading one. */
   onReplace: (project: Project) => void;
   game: Game;
+  now: number;
 }) {
+  /** The preview shows the current match, or a match from the demo while there is no plan. */
+  const hasMatch = () => props.project.plan.length > 0;
   const [saved, setSaved] = createSignal(false);
   let savedTimer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(savedTimer));
@@ -126,7 +129,11 @@ export function SettingsView(props: {
   return (
     <Columns template="minmax(0, 2fr) minmax(0, 1fr)" style={{ "min-height": 0 }}>
       <Stack style={SCROLL_COLUMN}>
-        <TeamsPanel project={props.project} setProject={props.setProject} />
+        <TeamsPanel
+          project={props.project}
+          setProject={props.setProject}
+          looks={props.game.looks}
+        />
         <PlanPanel project={props.project} setProject={props.setProject} game={props.game} />
       </Stack>
 
@@ -175,9 +182,13 @@ export function SettingsView(props: {
         />
         <AnzeigetafelTile
           game={props.game}
-          state={demoState(props.game.state().look, props.game.clock().durationMs)}
-          now={0}
-          status="Vorschau mit Demo-Spiel"
+          state={
+            hasMatch()
+              ? props.game.state()
+              : demoState(props.game.state().look, props.game.clock().durationMs)
+          }
+          now={props.now}
+          status={hasMatch() ? "Aktuelles Spiel" : "Vorschau mit Demo-Spiel"}
         />
 
         <Panel title="Töne" gap={0}>

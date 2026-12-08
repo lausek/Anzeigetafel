@@ -244,6 +244,7 @@ function Regie(props: { saved: Session | null }) {
       </Show>
       <Show when={view() === "settings"}>
         <SettingsView
+          now={now()}
           project={project}
           setProject={setProject}
           onReplace={replaceProject}
