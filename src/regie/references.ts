@@ -62,10 +62,11 @@ export interface ResolvedTeam {
   /** The team, or null while the reference is not decided yet. */
   team: string | null;
   /**
-   * Whether the reference is a place in a table whose matches are all played, but that more than
-   * one team shares. It never resolves by itself, so the team must be typed in by hand.
+   * The teams that share the place the reference stands for, once every match of its table is
+   * played: they are level, so the place never resolves by itself and the team must be set by
+   * hand. Empty for any other reference and for a team.
    */
-  shared: boolean;
+  tied: string[];
 }
 
 export interface ResolvedMatch {
@@ -78,16 +79,23 @@ export const shownName = (team: ResolvedTeam) => team.team ?? team.text.trim();
 
 /** Why a reference is not decided yet, to tell on hover. */
 export const pendingHint = (team: ResolvedTeam) =>
-  team.shared
-    ? "Mehrere Teams teilen sich diesen Platz. Trage das Team von Hand ein."
+  team.tied.length > 0
+    ? `Gleichstand: ${listTeams(team.tied)} liegen gleichauf. Trage das Team im Spielplan von Hand ein.`
     : "Steht fest, sobald die Spiele davor gespielt sind.";
+
+/** The teams as a German list: "A, B und C". */
+export function listTeams(teams: readonly string[]): string {
+  return teams.length < 2
+    ? (teams[0] ?? "")
+    : `${teams.slice(0, -1).join(", ")} und ${teams[teams.length - 1]}`;
+}
 
 /**
  * The teams of every match, with each reference resolved as far as the played matches allow. A
  * place in a table is decided once every match of the table is settled and no other team shares
- * it (a shared place stays open and is marked `shared`); a winner or loser once their match is
- * settled with a winner. Nothing is stored, so a corrected result carries through to every match
- * that depends on it.
+ * it (a shared place stays open and lists the teams level on it in `tied`); a winner or loser
+ * once their match is settled with a winner. Nothing is stored, so a corrected result carries
+ * through to every match that depends on it.
  *
  * `isSettled` tells whether a match is over, e.g. not the one still running on the board.
  */
@@ -116,15 +124,17 @@ export function resolvePlan(
     return counted.length > 0 && counted.every(({ index }) => isSettled(index));
   };
 
-  const place = (rank: number, group: string | null): Pick<ResolvedTeam, "team" | "shared"> => {
+  const place = (rank: number, group: string | null): Pick<ResolvedTeam, "team" | "tied"> => {
     const table = tableOf(group);
-    if (!table || !isComplete(group)) return { team: null, shared: false };
+    if (!table || !isComplete(group)) return { team: null, tied: [] };
     // The table is sorted, so the team at the place's position holds it, unless others share
     // its rank. That covers the places a tie skips too, like the 2nd when two share the 1st.
     const holder = table.standings[rank - 1];
-    if (!holder) return { team: null, shared: false };
-    const shared = table.standings.filter((standing) => standing.rank === holder.rank).length > 1;
-    return shared ? { team: null, shared } : { team: holder.team, shared };
+    if (!holder) return { team: null, tied: [] };
+    const level = table.standings.filter((standing) => standing.rank === holder.rank);
+    return level.length > 1
+      ? { team: null, tied: level.map((standing) => standing.team) }
+      : { team: holder.team, tied: [] };
   };
 
   const resolved = new Map<number, ResolvedMatch>();
@@ -147,13 +157,13 @@ export function resolvePlan(
 
   const team = (text: string): ResolvedTeam => {
     const ref = parseRef(text);
-    if (!ref) return { text, isRef: false, team: text.trim() || null, shared: false };
+    if (!ref) return { text, isRef: false, team: text.trim() || null, tied: [] };
     return {
       text,
       isRef: true,
       ...(ref.kind === "place"
         ? place(ref.place, ref.group)
-        : { team: outcome(ref.kind, ref.match), shared: false }),
+        : { team: outcome(ref.kind, ref.match), tied: [] }),
     };
   };
 
