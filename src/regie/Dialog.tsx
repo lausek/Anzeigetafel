@@ -131,6 +131,7 @@ function ModalFrame(props: {
   children: JSX.Element;
 }) {
   let dialog!: HTMLDialogElement;
+  let pressedOnBackdrop = false;
   onSettled(() => dialog.showModal());
   return (
     <dialog
@@ -140,13 +141,19 @@ function ModalFrame(props: {
       }}
       aria-labelledby={MODAL_TITLE_ID}
       onClose={() => props.onClose()}
+      onPointerDown={(event) => {
+        pressedOnBackdrop = event.target === dialog;
+      }}
       onClick={(event) => {
-        // A click on the dialog element itself, not its content, landed on the backdrop.
-        if (event.target === dialog) dialog.close();
+        // The dialog has no padding and its content fills it, so a press and release on the
+        // dialog element itself landed on the backdrop. Requiring both keeps a text selection
+        // that ends outside the box from closing it.
+        if (pressedOnBackdrop && event.target === dialog) dialog.close();
+        pressedOnBackdrop = false;
       }}
       style={{
         width: `min(calc(100% - 32px), ${props.width}px)`,
-        padding: "24px",
+        padding: "0",
         border: `1px solid ${color.line}`,
         "border-radius": radius.panel,
         background: color.panel,
@@ -154,7 +161,7 @@ function ModalFrame(props: {
         "box-shadow": "0 24px 64px rgb(0 0 0 / 0.5)",
       }}
     >
-      {props.children}
+      <div style={{ padding: "24px" }}>{props.children}</div>
     </dialog>
   );
 }
