@@ -491,6 +491,8 @@ function LiveMatch(props: { game: Game; now: number }) {
             <Button
               size="big"
               style={{ "min-width": "200px" }}
+              disabled={!props.game.hasNextMatch()}
+              title={props.game.hasNextMatch() ? "" : "Das war das letzte Spiel des Plans."}
               onClick={() => props.game.nextMatch()}
             >
               Nächstes Spiel

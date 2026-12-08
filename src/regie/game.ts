@@ -142,8 +142,13 @@ export function createGame(
     });
   };
 
-  /** Puts the match after the current one on the board, past the plan's end an unnamed one. */
-  const nextMatch = () => loadMatch(project.current + 1);
+  /** Whether the plan has a match after the current one. */
+  const hasNextMatch = () => project.current + 1 < project.plan.length;
+
+  /** Puts the plan's match after the current one on the board, if there is one. */
+  const nextMatch = () => {
+    if (hasNextMatch()) loadMatch(project.current + 1);
+  };
 
   /** Removes a match from the plan. The match on the board stays, unless it is the one removed. */
   const removeMatch = (index: number) => {
@@ -186,6 +191,7 @@ export function createGame(
     pause,
     resetClock,
     loadMatch,
+    hasNextMatch,
     nextMatch,
     removeMatch,
     tick,
