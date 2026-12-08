@@ -21,6 +21,7 @@ import {
   demoProject,
   emptyProject,
   importProject,
+  PROJECT_ACCEPT,
   ProjectFormatError,
   type Project,
 } from "./project";
@@ -198,7 +199,7 @@ function Regie(props: { saved: Session | null }) {
             setView("settings");
           }}
           onLoad={async () => {
-            const [file] = await pickFiles(".zip,application/zip");
+            const [file] = await pickFiles(PROJECT_ACCEPT);
             if (!file || !(await mayReplace())) return;
             try {
               replaceProject(await importProject(file));
@@ -345,7 +346,7 @@ function StartView(props: {
         <Heading size="large">{props.hasPlan ? "Anderes Projekt" : "Anzeigetafel"}</Heading>
         <Muted>
           Ein Projekt enthält den Spielplan und die Töne eines Turniers. Lege ein neues an oder lade
-          ein gespeichertes Projekt (Zip-Datei).
+          ein gespeichertes Projekt (.anzeigetafel-Datei).
         </Muted>
         <Columns template="1fr 1fr" gap={12}>
           <Button
