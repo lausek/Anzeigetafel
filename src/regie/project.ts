@@ -97,7 +97,9 @@ export async function exportProject(project: Project): Promise<Blob> {
       ];
     }
   }
-  return new Blob([zipSync(files)], { type: "application/zip" });
+  // Typed as plain bytes, not as a zip: a browser saving it as a download could otherwise
+  // "fix" the extension to `.zip`.
+  return new Blob([zipSync(files)], { type: "application/octet-stream" });
 }
 
 export class ProjectFormatError extends Error {}
