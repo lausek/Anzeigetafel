@@ -1,24 +1,35 @@
-import type { SoundFile, SoundKind } from "./project";
+import { SOUND_KINDS, type SoundFile, type SoundKind } from "./project";
 
 const base = import.meta.env.BASE_URL;
 
 /** Built-in sounds, used when the project brings none of that kind. */
 const BUILT_IN: Record<SoundKind, string> = {
+  kickoff: `${base}demo/kickoff.wav`,
   goal: `${base}demo/goal.wav`,
   ending: `${base}demo/ending.wav`,
   over: `${base}demo/over.wav`,
 };
 
 /** Object URLs of the project's sounds. */
-let library: Record<SoundKind, string[]> = { goal: [], ending: [], over: [] };
+let library = emptyLibrary();
 
-export function setSoundLibrary(sounds: Record<SoundKind, SoundFile[]>) {
+/** Kinds that play nothing when the project has no sounds of their own. */
+let silent = new Set<SoundKind>();
+
+function emptyLibrary(): Record<SoundKind, string[]> {
+  return { kickoff: [], goal: [], ending: [], over: [] };
+}
+
+export function setSoundLibrary(
+  sounds: Record<SoundKind, SoundFile[]>,
+  silentSounds: readonly SoundKind[],
+) {
+  silent = new Set(silentSounds);
   for (const urls of Object.values(library)) urls.forEach((url) => URL.revokeObjectURL(url));
-  library = {
-    goal: sounds.goal.map((sound) => URL.createObjectURL(sound.blob)),
-    ending: sounds.ending.map((sound) => URL.createObjectURL(sound.blob)),
-    over: sounds.over.map((sound) => URL.createObjectURL(sound.blob)),
-  };
+  library = emptyLibrary();
+  for (const kind of SOUND_KINDS) {
+    library[kind] = sounds[kind].map((sound) => URL.createObjectURL(sound.blob));
+  }
 }
 
 type Playing = { kind: SoundKind | "preview"; stop: () => void };
@@ -44,12 +55,20 @@ function playUrl(
   });
 }
 
-/** Plays one of the project's sounds, or the built-in one if the project has none. */
+/**
+ * Plays one of the project's sounds. Without any, plays the built-in one, unless the kind was
+ * made silent.
+ */
 function playKind(kind: SoundKind) {
   const url = pick(library[kind]);
   // A configured sound the browser cannot play falls back to the built-in one.
   if (url) playUrl(kind, url, { fallback: BUILT_IN[kind] });
-  else playUrl(kind, BUILT_IN[kind]);
+  else if (!silent.has(kind)) playUrl(kind, BUILT_IN[kind]);
+}
+
+/** Plays a built-in sound, to listen to it while setting up the project. */
+export function previewBuiltIn(kind: SoundKind) {
+  playUrl("preview", BUILT_IN[kind]);
 }
 
 function pick(urls: string[]): string | undefined {
@@ -59,6 +78,10 @@ function pick(urls: string[]): string | undefined {
 export function stopSounds() {
   playing?.stop();
   playing = null;
+}
+
+export function playKickoff() {
+  playKind("kickoff");
 }
 
 export function playEndingSoon() {

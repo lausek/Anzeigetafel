@@ -1,7 +1,14 @@
 import { createMemo, createStore, type Store, type StoreSetter } from "solid-js";
 import type { Clock, GameState, Look, Match, Phase } from "../shared/state";
 import type { Project } from "./project";
-import { playEndingSoon, playGameOver, playGoal, stopGoal, stopSounds } from "./sounds";
+import {
+  playEndingSoon,
+  playGameOver,
+  playGoal,
+  playKickoff,
+  stopGoal,
+  stopSounds,
+} from "./sounds";
 
 export type Side = "home" | "away";
 
@@ -78,6 +85,8 @@ export function createGame(
   const start = () => {
     const { phase, remainingMs } = clock();
     if (phase !== "ready" && phase !== "paused") return;
+    // Only the first start is a kickoff, resuming after a pause is not.
+    if (phase === "ready") playKickoff();
     setProgress((p) => {
       p.phase = "running";
       p.endsAt = Date.now() + remainingMs;

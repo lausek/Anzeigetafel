@@ -41,19 +41,13 @@ import {
   type SoundKind,
 } from "./project";
 import { pickFiles, saveFile } from "./files";
-import { playEndingSoon, playGameOver, playGoal, previewSound, stopSounds } from "./sounds";
+import { previewBuiltIn, previewSound, stopSounds } from "./sounds";
 
 const SOUND_LABEL: Record<SoundKind, string> = {
+  kickoff: "Anpfiff",
   goal: "Tor",
   ending: "Spiel endet bald",
   over: "Spielende",
-};
-
-/** With no sounds of a kind in the project, these play the built-in one. */
-const PLAY_BUILT_IN: Record<SoundKind, () => void> = {
-  goal: playGoal,
-  ending: playEndingSoon,
-  over: playGameOver,
 };
 
 /** Names for new groups, in the order they are added. */
@@ -181,8 +175,11 @@ export function SettingsView(props: {
 
   const addSounds = async (kind: SoundKind) => {
     const files = await pickFiles("audio/*", true);
+    if (files.length === 0) return;
     props.setProject((s) => {
       for (const file of files) s.sounds[kind].push({ name: file.name, blob: file });
+      // Sounds of its own make the kind audible again.
+      setSilent(s, kind, false);
     });
   };
 
@@ -387,11 +384,34 @@ export function SettingsView(props: {
                 <Show
                   when={props.project.sounds[kind].length > 0}
                   fallback={
-                    <SoundItem name="Eingebauter Ton" muted>
-                      <TextButton underline onClick={() => PLAY_BUILT_IN[kind]()}>
-                        Anhören
-                      </TextButton>
-                    </SoundItem>
+                    <Show
+                      when={!props.project.silentSounds.includes(kind)}
+                      fallback={
+                        <SoundItem name="Kein Ton" muted>
+                          <TextButton
+                            underline
+                            onClick={() => props.setProject((s) => setSilent(s, kind, false))}
+                          >
+                            Eingebauten Ton verwenden
+                          </TextButton>
+                        </SoundItem>
+                      }
+                    >
+                      <SoundItem name="Eingebauter Ton" muted>
+                        <TextButton underline onClick={() => previewBuiltIn(kind)}>
+                          Anhören
+                        </TextButton>
+                        <TextButton
+                          underline
+                          onClick={() => {
+                            stopSounds();
+                            props.setProject((s) => setSilent(s, kind, true));
+                          }}
+                        >
+                          Entfernen
+                        </TextButton>
+                      </SoundItem>
+                    </Show>
                   }
                 >
                   <Stack gap={6}>
@@ -424,6 +444,13 @@ export function SettingsView(props: {
       </Stack>
     </Columns>
   );
+}
+
+/** Makes a kind of sound silent, or lets it fall back to the built-in sound again. */
+function setSilent(project: Project, kind: SoundKind, silent: boolean) {
+  const index = project.silentSounds.indexOf(kind);
+  if (silent && index === -1) project.silentSounds.push(kind);
+  if (!silent && index !== -1) project.silentSounds.splice(index, 1);
 }
 
 /** One sound: its file name, cut short if needed, and what can be done with it. */
