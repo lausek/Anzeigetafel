@@ -95,10 +95,11 @@ export function TeamsPanel(props: {
       if (index !== -1) s.teams.splice(index, 1);
     });
 
-  /** Sets the code typed in by hand, or clears it. Returns false if it can't be a code. */
+  /** Sets the code typed in by hand, or clears it. Returns false if it can't be a code or another team has it. */
   const setCode = (name: string, text: string): boolean => {
     const code = text.trim().toLocaleUpperCase("de");
     if (code && !isTeamCode(code)) return false;
+    if (code && props.project.teams.some((t) => t.name !== name && t.code === code)) return false;
     props.setProject((s) => {
       const team = s.teams.find((t) => t.name === name);
       if (!team) return;
