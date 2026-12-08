@@ -19,6 +19,8 @@ export function CrestsPanel(props: { project: Store<Project>; setProject: StoreS
 
   /** How far filling in the missing crests got, while it runs. */
   const [filling, setFilling] = createSignal<{ done: number; total: number } | null>(null);
+  /** Whether the last fill reached FuPa for none of the teams. */
+  const [unreachable, setUnreachable] = createSignal(false);
   const abort = new AbortController();
   onCleanup(() => abort.abort());
 
@@ -28,24 +30,37 @@ export function CrestsPanel(props: { project: Store<Project>; setProject: StoreS
    */
   const fillMissing = async () => {
     const missing = teams().filter((team) => !props.project.crests[team]);
+    setUnreachable(false);
+    let failed = 0;
     // One after another, so FuPa is not flooded with requests.
     for (const [index, team] of missing.entries()) {
       setFilling({ done: index, total: missing.length });
       try {
         const crest = await bestFupaCrest(team, abort.signal);
         if (abort.signal.aborted) return;
-        if (crest) setCrest(team, crest);
+        // The user may have picked or uploaded a crest for the team in the meantime.
+        if (crest && !props.project.crests[team]) setCrest(team, crest);
       } catch (error) {
         if (abort.signal.aborted) return;
+        failed++;
         console.error(`Das Wappen von ${team} ließ sich nicht von FuPa laden.`, error);
       }
     }
+    setUnreachable(missing.length > 0 && failed === missing.length);
     setFilling(null);
   };
 
   const fillLabel = () => {
     const progress = filling();
-    return progress ? `Suche ${progress.done + 1} von ${progress.total} …` : "Laden (FuPa)";
+    if (progress) return `Suche ${progress.done + 1} von ${progress.total} …`;
+    return (
+      <>
+        Laden (FuPa)
+        <Show when={unreachable()}>
+          <span style={{ color: color.ending, "margin-left": "6px" }}>✗</span>
+        </Show>
+      </>
+    );
   };
 
   const search = async (team: string) => {
@@ -76,6 +91,9 @@ export function CrestsPanel(props: { project: Store<Project>; setProject: StoreS
           variant="ghost"
           disabled={filling() !== null || teams().every((team) => props.project.crests[team])}
           onClick={fillMissing}
+          title={
+            filling() === null && unreachable() ? "FuPa ist gerade nicht erreichbar" : undefined
+          }
         >
           {fillLabel()}
         </Button>

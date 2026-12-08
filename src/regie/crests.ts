@@ -73,13 +73,16 @@ async function fupaQuery(query: string, type: string, signal: AbortSignal): Prom
   return response.json();
 }
 
-/** Only the latest season of each team, whose crest is the current one. */
+/**
+ * Only the latest season of each team, whose crest is the current one. Teams of the same name in
+ * different regions or districts are different clubs' teams and stay apart.
+ */
 function latestSeasons(teams: FupaResult[]): FupaResult[] {
   const latest = new Map<string, FupaResult>();
   for (const team of teams) {
-    const name = team.name.replace(SEASON, "");
-    const current = latest.get(name);
-    if (!current || seasonOf(team) > seasonOf(current)) latest.set(name, team);
+    const key = [team.name.replace(SEASON, ""), team.region?.name, team.district?.name].join("|");
+    const current = latest.get(key);
+    if (!current || seasonOf(team) > seasonOf(current)) latest.set(key, team);
   }
   return [...latest.values()];
 }
@@ -173,41 +176,49 @@ const WHITE = 225;
  * Makes a white or transparent background transparent and returns the part of the image that is
  * left. The background is what reaches the image's edge: white inside the crest stays, as the
  * crest's outline encloses it.
+ *
+ * White only counts as background where it reaches the edge itself. A crest that already has a
+ * transparent background keeps a white outline or body that touches it, as the fill never
+ * crosses from transparent pixels into white ones.
  */
 function cutOutBackground(context: CanvasRenderingContext2D): Box {
   const { width, height } = context.canvas;
   const image = context.getImageData(0, 0, width, height);
   const { data } = image;
   const channel = (pixel: number, offset: number) => data[pixel * 4 + offset] ?? 0;
-  const isBackground = (pixel: number) =>
-    channel(pixel, 3) < TRANSPARENT ||
+  const isTransparent = (pixel: number) => channel(pixel, 3) < TRANSPARENT;
+  const isWhite = (pixel: number) =>
+    !isTransparent(pixel) &&
     Math.min(channel(pixel, 0), channel(pixel, 1), channel(pixel, 2)) >= WHITE;
 
   // A flood fill from the edges, with a stack, as recursion would overflow on large images.
   const visited = new Uint8Array(width * height);
   const pending: number[] = [];
-  const visit = (x: number, y: number) => {
+  const visit = (x: number, y: number, throughWhite: boolean) => {
     const pixel = y * width + x;
     if (visited[pixel]) return;
+    if (!isTransparent(pixel) && !(throughWhite && isWhite(pixel))) return;
     visited[pixel] = 1;
-    if (isBackground(pixel)) pending.push(pixel);
+    pending.push(pixel);
   };
   for (let x = 0; x < width; x++) {
-    visit(x, 0);
-    visit(x, height - 1);
+    visit(x, 0, true);
+    visit(x, height - 1, true);
   }
   for (let y = 0; y < height; y++) {
-    visit(0, y);
-    visit(width - 1, y);
+    visit(0, y, true);
+    visit(width - 1, y, true);
   }
   for (let pixel = pending.pop(); pixel !== undefined; pixel = pending.pop()) {
+    // Only white spreads into white, so transparent pixels never lead into the crest.
+    const throughWhite = isWhite(pixel);
     data[pixel * 4 + 3] = 0;
     const x = pixel % width;
     const y = (pixel - x) / width;
-    if (x > 0) visit(x - 1, y);
-    if (x < width - 1) visit(x + 1, y);
-    if (y > 0) visit(x, y - 1);
-    if (y < height - 1) visit(x, y + 1);
+    if (x > 0) visit(x - 1, y, throughWhite);
+    if (x < width - 1) visit(x + 1, y, throughWhite);
+    if (y > 0) visit(x, y - 1, throughWhite);
+    if (y < height - 1) visit(x, y + 1, throughWhite);
   }
 
   let left = width;
