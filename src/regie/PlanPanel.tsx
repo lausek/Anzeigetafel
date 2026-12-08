@@ -25,6 +25,7 @@ import {
   generateFinals,
   generatePlan,
   matchesTeams,
+  withFinalsBreaks,
   withPlanTeams,
 } from "./tournament";
 
@@ -111,7 +112,7 @@ export function PlanPanel(props: {
           `Jedes Team spielt einmal gegen jedes andere${hasGroups() ? " seiner Gruppe" : ""}${plan.some((match) => match.name) ? ", danach die Finalrunde" : ""}, ${plan.length} Spiele.`,
           played > 0
             ? `Die Ergebnisse von ${played === 1 ? "einem Spiel" : `${played} Spielen`} gehen verloren.`
-            : "Die bisherigen Spiele werden ersetzt, die Pausen bleiben an ihrem Platz.",
+            : `Die bisherigen Spiele werden ersetzt, die Pausen bleiben an ihrem Platz${plan.some((match) => match.name) ? ". Vor dem Halbfinale und dem Spiel um Platz 3 kommt je eine halbe Stunde Pause dazu" : ""}.`,
         ].join(" "),
         confirmLabel: "Übernehmen",
         danger: played > 0,
@@ -122,6 +123,7 @@ export function PlanPanel(props: {
     props.setProject((s) => {
       s.plan = plan.map((match) => ({ ...match }));
       keepBreaksInPlan(s);
+      s.breaks = withFinalsBreaks(s.plan, s.breaks);
     });
     props.game.loadMatch(0);
   };

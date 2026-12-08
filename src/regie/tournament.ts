@@ -1,3 +1,4 @@
+import type { PlannedBreak } from "./entries";
 import type { PlannedMatch } from "./game";
 import { formatRef, parseRef, type TeamRef } from "./references";
 
@@ -69,6 +70,25 @@ export const FINALS = {
   third: "Spiel um Platz 3",
   final: "Finale",
 } as const;
+
+/** How long the breaks before the semi-finals and before the match for third place last. */
+export const FINALS_BREAK_MS = 30 * 60_000;
+
+/**
+ * The breaks, with one added before the semi-finals and one before the match for third place, if
+ * the plan has them and there is no break in that place yet. So the teams that go through get a
+ * rest, and the operator time to set up the finals.
+ */
+export function withFinalsBreaks(
+  plan: readonly PlannedMatch[],
+  breaks: readonly PlannedBreak[],
+): PlannedBreak[] {
+  const added = [FINALS.semi1, FINALS.third]
+    .map((name) => plan.findIndex((match) => match.name === name))
+    .filter((after) => after > 0 && !breaks.some((b) => b.after === after))
+    .map((after) => ({ after, durationMs: FINALS_BREAK_MS }));
+  return [...breaks, ...added];
+}
 
 /** Why the teams allow no finals, shown where they are offered. */
 export const FINALS_NEED =

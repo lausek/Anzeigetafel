@@ -8,6 +8,7 @@ import {
   DEMO_TEAMS,
   generatePlan,
   isTeamName,
+  withFinalsBreaks,
   teamsOf,
   withPlanTeams,
   type TeamEntry,
@@ -107,12 +108,14 @@ export function emptyProject(name = "Neues Projekt"): Project {
 export function demoProject(): Project {
   const teams = DEMO_TEAMS.map((team) => ({ ...team }));
   const groups = [...DEMO_GROUPS];
+  const plan = generatePlan(teams, groups, true);
   return {
     ...emptyProject("Demo-Turnier"),
     teams,
     groups,
     finals: true,
-    plan: generatePlan(teams, groups, true),
+    plan,
+    breaks: withFinalsBreaks(plan, []),
   };
 }
 
