@@ -150,6 +150,7 @@ function Regie(props: { saved: Session | null }) {
       s.plan = next.plan;
       s.sounds = next.sounds;
       s.current = next.current;
+      s.groups = next.groups;
       // Settings change leaf by leaf, so only what actually differs re-renders.
       Object.assign(s.timing, next.timing);
       Object.assign(s.look, next.look);
@@ -518,6 +519,7 @@ function PlanTable(props: {
   };
 
   const last = () => props.plan.length - 1;
+  const hasGroups = () => props.plan.some((match) => match.group);
   return (
     <Panel
       title="Spielplan"
@@ -542,6 +544,9 @@ function PlanTable(props: {
             <thead>
               <tr>
                 <Th style={{ ...COLUMN.number, color: color.muted }}>#</Th>
+                <Show when={hasGroups()}>
+                  <Th>Gruppe</Th>
+                </Show>
                 <Th>Begegnung</Th>
                 <Th style={{ ...COLUMN.score, "font-weight": 500 }}>Ergebnis</Th>
                 <Th>Status</Th>
@@ -563,6 +568,9 @@ function PlanTable(props: {
                   return (
                     <tr>
                       <td style={td(COLUMN.number)}>{index + 1}</td>
+                      <Show when={hasGroups()}>
+                        <td style={td()}>{match().group}</td>
+                      </Show>
                       <td style={td()}>
                         {match().home}{" "}
                         <span style={{ color: color.muted, "font-size": "14px" }}>vs.</span>{" "}
