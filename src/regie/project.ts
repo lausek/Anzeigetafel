@@ -13,8 +13,10 @@ export interface SoundFile {
 }
 
 /**
- * Everything a tournament needs: the game plan and the sounds. Exported as a zip:
+ * Everything a tournament needs: the game plan and the sounds. Saved as a zip with the
+ * extension `.anzeigetafel` (earlier versions saved `.zip`, which still loads):
  *
+ *     manifest.json         `{ "version": 1 }`, the file format's version (see `PROJECT_VERSION`)
  *     plan.csv              one match per line, `Team1;Team2`
  *     settings.json         current match, times and look (optional, see `Settings`)
  *     sounds/goal/*         one is picked at random when a goal is scored
@@ -59,10 +61,30 @@ export function demoProject(): Project {
   return { ...emptyProject("Demo-Turnier"), plan: DEMO_PLAN.map((match) => ({ ...match })) };
 }
 
+/**
+ * The version of the project file format. Raise it only for a change that a Regie which knows
+ * the previous version would read wrong; additions it can safely ignore keep the version. Files
+ * from before the manifest have no version and count as version 1. Once there is a version 2,
+ * `importProject` reads older files by migrating them step by step.
+ */
+export const PROJECT_VERSION = 1;
+
+/** The extension project files are saved with. */
+export const PROJECT_EXTENSION = "anzeigetafel";
+
+/** What the file dialog offers when loading a project: today's files and the older zips. */
+export const PROJECT_ACCEPT = `.${PROJECT_EXTENSION},.zip,application/zip`;
+
+interface Manifest {
+  version: number;
+}
+
 export async function exportProject(project: Project): Promise<Blob> {
   const { current, timing, look } = project;
   const settings: Settings = { current, timing, look };
+  const manifest: Manifest = { version: PROJECT_VERSION };
   const files: Zippable = {
+    "manifest.json": strToU8(JSON.stringify(manifest, null, 2)),
     "plan.csv": strToU8(formatPlan(project.plan)),
     "settings.json": strToU8(JSON.stringify(settings, null, 2)),
   };
@@ -85,17 +107,24 @@ export async function importProject(file: File): Promise<Project> {
   try {
     entries = unzipSync(new Uint8Array(await file.arrayBuffer()));
   } catch {
-    throw new ProjectFormatError("Die Datei ist kein gültiges Zip-Archiv.");
+    throw new ProjectFormatError("Die Datei ist keine gültige Projektdatei.");
   }
 
   // Zips made by hand often wrap everything in one folder, so match on the path's end.
   const paths = Object.keys(entries).filter((path) => !path.endsWith("/") && !isJunk(path));
+  const manifestPath = paths.find((path) => /(^|\/)manifest\.json$/i.test(path));
+  const version = manifestPath ? parseManifest(strFromU8(entries[manifestPath]!)).version : 1;
+  if (version > PROJECT_VERSION) {
+    throw new ProjectFormatError(
+      "Das Projekt wurde mit einer neueren Version der Anzeigetafel gespeichert. Lade die Seite neu, um die neueste Version zu verwenden.",
+    );
+  }
   const planPath = paths.find((path) => /(^|\/)plan\.csv$/i.test(path));
   if (!planPath) {
     throw new ProjectFormatError("Im Projekt fehlt die Datei plan.csv.");
   }
 
-  const project = emptyProject(file.name.replace(/\.zip$/i, ""));
+  const project = emptyProject(file.name.replace(/\.(anzeigetafel|zip)$/i, ""));
   project.plan = parsePlan(decodeText(entries[planPath]!));
   const settingsPath = paths.find((path) => /(^|\/)settings\.json$/i.test(path));
   if (settingsPath) {
@@ -119,6 +148,19 @@ function isJunk(path: string): boolean {
   const name = path.split("/").pop() ?? "";
   if (/(^|\/)__MACOSX\//.test(path)) return true;
   return name.startsWith(".") || /^(thumbs\.db|desktop\.ini)$/i.test(name);
+}
+
+function parseManifest(text: string): Manifest {
+  const invalid = new ProjectFormatError("Die Datei manifest.json im Projekt ist ungültig.");
+  let manifest: Partial<Manifest> | null;
+  try {
+    manifest = JSON.parse(text);
+  } catch {
+    throw invalid;
+  }
+  const version = manifest?.version;
+  if (!isNumber(version, 1) || !Number.isInteger(version)) throw invalid;
+  return { version };
 }
 
 function parseSettings(text: string, planLength: number): Settings {

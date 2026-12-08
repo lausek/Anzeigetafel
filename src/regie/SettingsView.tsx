@@ -17,6 +17,8 @@ import {
   exportProject,
   fileName,
   importProject,
+  PROJECT_ACCEPT,
+  PROJECT_EXTENSION,
   ProjectFormatError,
   SOUND_KINDS,
   type Project,
@@ -65,7 +67,7 @@ export function SettingsView(props: {
   };
 
   const load = async () => {
-    const [file] = await pickFiles(".zip,application/zip");
+    const [file] = await pickFiles(PROJECT_ACCEPT);
     if (!file || !(await confirmReplace())) return;
     try {
       props.onReplace(await importProject(file));
@@ -78,7 +80,12 @@ export function SettingsView(props: {
   const save = async () => {
     try {
       const zip = await exportProject(snapshot(props.project));
-      if (!(await saveFile(zip, fileName(props.project.name, "zip")))) return;
+      const name = fileName(props.project.name, PROJECT_EXTENSION);
+      const type = {
+        description: "Anzeigetafel-Projekt",
+        accept: { "application/zip": [`.${PROJECT_EXTENSION}`] },
+      };
+      if (!(await saveFile(zip, name, type))) return;
     } catch (error) {
       console.error(error);
       await alertDialog({
@@ -232,7 +239,7 @@ export function SettingsView(props: {
           </div>
           <p class="muted">
             Änderungen bleiben im Browser erhalten. Mit „Speichern“ legst du das Projekt als
-            Zip-Datei ab und nimmst es auf einen anderen Rechner mit.
+            .anzeigetafel-Datei ab und nimmst es auf einen anderen Rechner mit.
           </p>
         </section>
 

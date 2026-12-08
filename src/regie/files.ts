@@ -18,22 +18,28 @@ export function pickFiles(accept: string, multiple = false): Promise<File[]> {
   });
 }
 
+/** A kind of file the save dialog offers, e.g. `{ "application/zip": [".anzeigetafel"] }`. */
+export interface FileType {
+  description: string;
+  accept: Record<string, string[]>;
+}
+
 type SaveFilePicker = (options: {
   suggestedName: string;
-  types: { description: string; accept: Record<string, string[]> }[];
+  types: FileType[];
 }) => Promise<FileSystemFileHandle>;
 
 /**
  * Saves with the browser's save dialog where there is one (Chromium), otherwise as a
  * normal download. Resolves to false when the user cancels the dialog.
  */
-export async function saveFile(blob: Blob, name: string): Promise<boolean> {
+export async function saveFile(blob: Blob, name: string, type: FileType): Promise<boolean> {
   const showSaveFilePicker = (window as { showSaveFilePicker?: SaveFilePicker }).showSaveFilePicker;
   if (showSaveFilePicker) {
     try {
       const handle = await showSaveFilePicker({
         suggestedName: name,
-        types: [{ description: "Projekt", accept: { "application/zip": [".zip"] } }],
+        types: [type],
       });
       const writable = await handle.createWritable();
       await writable.write(blob);
