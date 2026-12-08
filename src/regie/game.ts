@@ -251,7 +251,7 @@ export function createGame(
         p.endsAt = null;
         p.remainingMs = 0;
       });
-      // The loop ends with the match, whether or not the final whistle sounds.
+      // The loop ends with the match, whether or not the final buzzer sounds.
       stopEndingSoon();
       if (soundOn("over")) playGameOver();
     } else if (left <= endingSoonMs && !endingSoonPlayed) {

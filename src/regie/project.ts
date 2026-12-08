@@ -98,7 +98,7 @@ export function emptyProject(name = "Neues Projekt"): Project {
     teams: [],
     breaks: [],
     disabledSounds: [],
-    timing: { durationMs: 10 * MINUTE, endingSoonMs: MINUTE, startTime: null, breakMs: 0 },
+    timing: { durationMs: 10 * MINUTE, endingSoonMs: 30_000, startTime: null, breakMs: 0 },
     look: { layout: "classic", theme: "dark", teamScale: 1, clockScale: 1 },
   };
 }
