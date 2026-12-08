@@ -30,13 +30,7 @@ import { planEntries, type PlannedBreak } from "./entries";
 import { plannedStarts, type Schedule } from "./schedule";
 import { computeTables, goalDifference, type Standing } from "./standings";
 import { crestOf, type Crests } from "./crests";
-import {
-  isLevel,
-  pendingHint,
-  shownName,
-  type ResolvedMatch,
-  type ResolvedTeam,
-} from "./references";
+import { pendingHint, shownName, type ResolvedMatch, type ResolvedTeam } from "./references";
 import { setSoundLibrary } from "./sounds";
 import { loadSession, saveSession, type Session } from "./storage";
 import { StorageError } from "./StorageError";
@@ -502,21 +496,33 @@ function LiveMatch(props: { game: Game; now: number }) {
             onClick={async () => {
               const confirmed = await confirmDialog({
                 title: "Uhr zurücksetzen?",
-                message: "Die Uhr springt auf die volle Spielzeit zurück. Die Tore bleiben stehen.",
+                message: `Die Uhr springt auf die volle Spielzeit zurück. Die Tore bleiben stehen${
+                  props.game.isShootout() ? ", das Elfmeterschießen wird verworfen" : ""
+                }.`,
                 confirmLabel: "Zurücksetzen",
               });
-              if (confirmed) props.game.resetClock();
+              if (!confirmed) return;
+              props.game.resetClock();
+              // Undoes a shootout started by mistake, too.
+              props.game.clearPenalties();
             }}
           >
             Uhr zurücksetzen
           </Button>
-          {/* Once the time is up, a level knockout match goes to penalties on its own. */}
-          <Show when={props.game.canStartShootout()}>
-            <Button
-              variant="ghost"
-              size="small"
-              style={{ color: color.muted }}
-              onClick={async () => {
+          {/*
+            Always there, for every match: the operator decides. Once the time is up it goes
+            straight to penalties, before that only after asking. A level knockout match goes to
+            penalties on its own when its time is up.
+          */}
+          <Button
+            variant="ghost"
+            size="small"
+            style={{ color: color.muted }}
+            disabled={props.game.isShootout()}
+            aria-pressed={props.game.isShootout() ? "true" : "false"}
+            title={props.game.isShootout() ? "Das Elfmeterschießen läuft." : undefined}
+            onClick={async () => {
+              if (clock().phase !== "over") {
                 const confirmed = await confirmDialog({
                   title: "Zum Elfmeterschießen?",
                   message: `${
@@ -526,12 +532,13 @@ function LiveMatch(props: { game: Game; now: number }) {
                   } Das Spiel endet und das Elfmeterschießen erscheint auf der Anzeigetafel.`,
                   confirmLabel: "Elfmeterschießen",
                 });
-                if (confirmed) props.game.startShootout();
-              }}
-            >
-              Elfmeterschießen
-            </Button>
-          </Show>
+                if (!confirmed) return;
+              }
+              props.game.startShootout();
+            }}
+          >
+            Elfmeterschießen
+          </Button>
         </Stack>
 
         <TeamControl game={props.game} side="away" label="Gast" />
@@ -544,8 +551,8 @@ function LiveMatch(props: { game: Game; now: number }) {
 }
 
 /**
- * The penalty shootout of a knockout match that ended level: each team's penalties, counted
- * with a click. The winner goes through to the matches that refer to it.
+ * The match's penalty shootout: each team's penalties, counted with a click. After a draw, its
+ * winner goes through to the matches that refer to it.
  */
 function Shootout(props: { game: Game; penalties: { home: number; away: number } }) {
   const side = (side: Side, label: string) => (
@@ -821,7 +828,7 @@ function PlanTable(props: {
                       {(result) => (
                         <>
                           {result().home} : {result().away}
-                          <Show when={!!match().name && isLevel(match()) && match().penalties}>
+                          <Show when={match().penalties}>
                             {(penalties) => (
                               <span
                                 title="im Elfmeterschießen"

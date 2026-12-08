@@ -30,7 +30,10 @@ export interface PlannedMatch extends Match {
    */
   name?: string;
   result?: Score;
-  /** The penalty shootout after a draw in a knockout match. */
+  /**
+   * The penalty shootout, after a draw in a knockout match or wherever the operator called one.
+   * It decides the winner only when the goals are level, and counts for no table.
+   */
   penalties?: Score;
 }
 
@@ -91,18 +94,16 @@ export function createGame(
     return match ? { home: shownName(match.home), away: shownName(match.away) } : null;
   };
 
-  /** Whether the current match is a knockout match that stands level. */
-  const isKnockoutDraw = () => {
-    const match = project.plan[project.current];
-    return !!match?.name && isLevel(match);
-  };
-
   /**
-   * Whether the current match is in its penalty shootout: a knockout match that stands level
-   * once its time is up, or one the operator sent to penalties earlier (see `startShootout`).
+   * Whether the current match is in its penalty shootout: one the operator sent to penalties
+   * (see `startShootout`), or a knockout match that stands level once its time is up, which goes
+   * to penalties on its own.
    */
-  const isShootout = () =>
-    isKnockoutDraw() && (progress.phase === "over" || !!project.plan[project.current]?.penalties);
+  const isShootout = () => {
+    const match = project.plan[project.current];
+    if (!match) return false;
+    return !!match.penalties || (!!match.name && isLevel(match) && progress.phase === "over");
+  };
 
   /** Everything the Anzeigetafel needs, as a plain object. */
   const state = createMemo<GameState>(() => {
@@ -213,14 +214,19 @@ export function createGame(
     clock,
     resolved,
     isShootout,
-    /** Whether the operator can send the current match to penalties before its time is up. */
-    canStartShootout: () => isKnockoutDraw() && !isShootout(),
+    /** Drops the current match's penalties, e.g. after it was sent to penalties by mistake. */
+    clearPenalties: () =>
+      setProject((s) => {
+        const match = s.plan[s.current];
+        if (match) delete match.penalties;
+      }),
     /**
-     * Goes to penalties in a knockout match that stands level. Its time ends as if it ran out, so
-     * the clock cannot run on and the match counts as over.
+     * Sends any match to penalties: the operator decides, whatever its score or round. Its time
+     * ends as if it ran out, so the clock cannot run on and the match counts as over. Penalties
+     * decide a winner only when the goals are level, and count for no table.
      */
     startShootout: () => {
-      if (!isKnockoutDraw()) return;
+      if (isShootout()) return;
       stopSounds();
       setProgress((p) => {
         p.phase = "over";
@@ -228,6 +234,7 @@ export function createGame(
         p.remainingMs = 0;
       });
       updateMatch((match) => {
+        match.result ??= { home: 0, away: 0 };
         match.penalties ??= { home: 0, away: 0 };
       });
     },

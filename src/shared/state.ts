@@ -4,7 +4,7 @@ export interface GameState {
   title: string | null;
   home: Team;
   away: Team;
-  /** The penalty shootout of a knockout match that ended level, while it runs and after. */
+  /** The match's penalty shootout, while it runs and after, or null without one. */
   penalties: Score | null;
   clock: Clock;
   /** The match after the current one, shown small on the Anzeigetafel. */
