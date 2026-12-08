@@ -33,12 +33,15 @@ export function withPlanGroups(groups: string[], plan: PlannedMatch[]): string[]
   return [...new Set([...groups, ...used])];
 }
 
-export const DEMO_PLAN = parsePlan(`TSV Lindenhof;SC Eichenbach
-SG Buchenau;VfR Erlenbach
-SV Ulmental;FC Ahornfeld
-TSV Lindenhof;SG Buchenau
-SC Eichenbach;SV Ulmental
-VfR Erlenbach;FC Ahornfeld
-TSV Lindenhof;SV Ulmental
-SG Buchenau;FC Ahornfeld
-SC Eichenbach;VfR Erlenbach`);
+export const DEMO_PLAN = parsePlan(`FC Bayern München;SV Werder Bremen;A
+Celtic Glasgow;Olympique Marseille;A
+FC St. Pauli;SV Babelsberg 03;B
+FC Carl Zeiss Jena;BSG Chemie Leipzig;B
+Olympique Marseille;FC Bayern München;A
+SV Werder Bremen;Celtic Glasgow;A
+BSG Chemie Leipzig;FC St. Pauli;B
+SV Babelsberg 03;FC Carl Zeiss Jena;B
+FC Bayern München;Celtic Glasgow;A
+Olympique Marseille;SV Werder Bremen;A
+FC St. Pauli;FC Carl Zeiss Jena;B
+BSG Chemie Leipzig;SV Babelsberg 03;B`);

@@ -26,6 +26,7 @@ import {
   type Project,
 } from "./project";
 import { SettingsView } from "./SettingsView";
+import { plannedStarts } from "./schedule";
 import { computeTables, goalDifference, type Standing } from "./standings";
 import { setSoundLibrary } from "./sounds";
 import { loadSession, saveSession, type Session } from "./storage";
@@ -239,6 +240,7 @@ function Regie(props: { saved: Session | null }) {
             <LiveMatch game={game} now={now()} />
             <PlanTile
               plan={project.plan}
+              starts={plannedStarts(project.timing, project.plan.length)}
               groups={project.groups}
               current={game.current()}
               phase={game.clock().phase}
@@ -518,6 +520,8 @@ const PLAN_VIEWS = [
 /** The whole tournament at a glance: the game plan, or the table it adds up to so far. */
 function PlanTile(props: {
   plan: PlannedMatch[];
+  /** When each match starts, if the tournament has a start time. */
+  starts: string[] | null;
   groups: string[];
   current: number;
   phase: Phase;
@@ -529,16 +533,17 @@ function PlanTile(props: {
     <Panel
       heading={<Tabs label="Ansicht" tabs={PLAN_VIEWS} value={view()} onChange={setView} />}
       actions={
-        <Show when={view() === "plan"}>
-          <Button
-            variant="ghost"
-            size="small"
-            disabled={!hasNext()}
-            onClick={() => props.onSelect(props.current + 1)}
-          >
-            Nächstes Spiel
-          </Button>
-        </Show>
+        // Hidden rather than removed on the table, so the header keeps its height and the
+        // content does not jump when switching tabs.
+        <Button
+          variant="ghost"
+          size="small"
+          disabled={!hasNext()}
+          onClick={() => props.onSelect(props.current + 1)}
+          style={{ visibility: view() === "plan" ? "visible" : "hidden" }}
+        >
+          Nächstes Spiel
+        </Button>
       }
       gap={18}
       style={{ flex: 1, "min-height": 0 }}
@@ -554,6 +559,7 @@ function PlanTile(props: {
           >
             <PlanTable
               plan={props.plan}
+              starts={props.starts}
               current={props.current}
               phase={props.phase}
               onSelect={props.onSelect}
@@ -568,6 +574,7 @@ function PlanTile(props: {
 /** What was played, what runs, what is next. */
 function PlanTable(props: {
   plan: PlannedMatch[];
+  starts: string[] | null;
   current: number;
   phase: Phase;
   onSelect: (index: number) => void;
@@ -586,6 +593,9 @@ function PlanTable(props: {
       <thead>
         <tr>
           <Th style={{ ...COLUMN.number, color: color.muted }}>#</Th>
+          <Show when={props.starts}>
+            <Th title="Geplanter Beginn">Beginn</Th>
+          </Show>
           <Show when={hasGroups()}>
             <Th>Gruppe</Th>
           </Show>
@@ -610,6 +620,9 @@ function PlanTable(props: {
             return (
               <tr>
                 <td style={td(COLUMN.number)}>{index + 1}</td>
+                <Show when={props.starts}>
+                  {(starts) => <td style={td(COLUMN.time)}>{starts()[index]}</td>}
+                </Show>
                 <Show when={hasGroups()}>
                   <td style={td()}>{match().group}</td>
                 </Show>
@@ -780,6 +793,7 @@ const COLUMN = {
     "text-align": "right",
     "font-variant-numeric": "tabular-nums",
   },
+  time: { width: "4.5em", "font-variant-numeric": "tabular-nums" },
   score: {
     width: "6em",
     "text-align": "center",
