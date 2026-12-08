@@ -15,14 +15,13 @@ import { formatClock, isEndingSoon, remainingMs, type Phase } from "../shared/st
 import { createBroadcastChannelTransport } from "../shared/transport";
 import { createGame, type Game, type PlannedMatch, type Side } from "./game";
 import { AnzeigetafelTile } from "./AnzeigetafelTile";
-import { alertDialog, confirmDialog } from "./Dialog";
+import { alertDialog, confirmDialog, confirmReplace, importErrorMessage } from "./Dialog";
 import { pickFiles } from "./files";
 import {
-  confirmReplace,
   demoProject,
   emptyProject,
-  importErrorMessage,
   importProject,
+  ProjectFormatError,
   type Project,
 } from "./project";
 import { SettingsView } from "./SettingsView";
@@ -92,6 +91,8 @@ function Regie(props: { saved: Session | null }) {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.code !== "Space" || view() !== "live") return;
       if (event.target instanceof HTMLInputElement) return;
+      // An open dialog is modal: Space belongs to its buttons, not the clock behind it.
+      if (event.target instanceof Element && event.target.closest("dialog")) return;
       event.preventDefault();
       game.toggle();
     };
@@ -193,6 +194,7 @@ function Regie(props: { saved: Session | null }) {
             try {
               replaceProject(await importProject(file));
             } catch (error) {
+              if (!(error instanceof ProjectFormatError)) console.error(error);
               await alertDialog({
                 title: "Projekt nicht geladen",
                 message: importErrorMessage(error),

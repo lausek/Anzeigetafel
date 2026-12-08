@@ -34,7 +34,7 @@ const APIS: BrowserApi[] = [
   },
   {
     name: "showSaveFilePicker",
-    purpose: "fragt beim Export, wo das Projekt hin soll",
+    purpose: "fragt beim Speichern, wo das Projekt hin soll",
     required: false,
     isAvailable: () => "showSaveFilePicker" in window,
   },

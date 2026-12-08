@@ -7,18 +7,17 @@ import {
   type Store,
   type StoreSetter,
 } from "solid-js";
-import { alertDialog, confirmDialog } from "./Dialog";
+import { alertDialog, confirmDialog, confirmReplace, importErrorMessage } from "./Dialog";
 import type { Game } from "./game";
 import { AnzeigetafelTile, demoState } from "./AnzeigetafelTile";
 import { parsePlan } from "./plan";
 import {
-  confirmReplace,
   decodeText,
   emptyProject,
   exportProject,
   fileName,
   importProject,
-  importErrorMessage,
+  ProjectFormatError,
   SOUND_KINDS,
   type Project,
   type SoundKind,
@@ -71,6 +70,7 @@ export function SettingsView(props: {
     try {
       props.onReplace(await importProject(file));
     } catch (error) {
+      if (!(error instanceof ProjectFormatError)) console.error(error);
       await alertDialog({ title: "Projekt nicht geladen", message: importErrorMessage(error) });
     }
   };

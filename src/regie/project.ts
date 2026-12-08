@@ -1,6 +1,5 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "fflate";
 import type { Look } from "../shared/state";
-import { confirmDialog } from "./Dialog";
 import type { PlannedMatch } from "./game";
 import { DEMO_PLAN, formatPlan, parsePlan } from "./plan";
 
@@ -79,24 +78,7 @@ export async function exportProject(project: Project): Promise<Blob> {
   return new Blob([zipSync(files)], { type: "application/zip" });
 }
 
-/** Asks before the current project is replaced by another one. */
-export function confirmReplace(): Promise<boolean> {
-  return confirmDialog({
-    title: "Aktuelles Projekt ersetzen?",
-    message: "Speichere es vorher unter „Einstellungen“ als Datei, wenn du es behalten willst.",
-    confirmLabel: "Ersetzen",
-    danger: true,
-  });
-}
-
 export class ProjectFormatError extends Error {}
-
-/** What to tell the user when `importProject` failed. */
-export function importErrorMessage(error: unknown): string {
-  if (error instanceof ProjectFormatError) return error.message;
-  console.error(error);
-  return "Das Projekt ließ sich nicht lesen.";
-}
 
 export async function importProject(file: File): Promise<Project> {
   let entries: Record<string, Uint8Array>;

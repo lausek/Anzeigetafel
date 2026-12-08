@@ -1,5 +1,6 @@
 import { onSettled, Show } from "solid-js";
 import { render } from "@solidjs/web";
+import { ProjectFormatError } from "./project";
 
 export interface ConfirmOptions {
   title: string;
@@ -28,6 +29,21 @@ export function confirmDialog(options: ConfirmOptions): Promise<boolean> {
 /** Tells the user something went wrong, in place of the browser's `alert()`. */
 export async function alertDialog(options: AlertOptions): Promise<void> {
   await openDialog({ ...options, confirmLabel: "OK" });
+}
+
+/** Asks before the current project is replaced by another one. */
+export function confirmReplace(): Promise<boolean> {
+  return confirmDialog({
+    title: "Aktuelles Projekt ersetzen?",
+    message: "Speichere es vorher unter „Einstellungen“ als Datei, wenn du es behalten willst.",
+    confirmLabel: "Ersetzen",
+    danger: true,
+  });
+}
+
+/** What to tell the user when `importProject` failed. */
+export function importErrorMessage(error: unknown): string {
+  return error instanceof ProjectFormatError ? error.message : "Das Projekt ließ sich nicht lesen.";
 }
 
 interface DialogOptions {
