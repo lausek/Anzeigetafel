@@ -1,4 +1,4 @@
-import { createMemo, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { boardPalette } from "../ui";
 import { formatClock, isEndingSoon, remainingMs, type GameState } from "./state";
@@ -46,11 +46,11 @@ export function Board(props: { state: GameState; now: number }) {
   });
 
   /** What the clock is at, beside it: over, in overtime, or paused. */
-  const badge = () => {
-    if (phase() === "over") return "Ende";
-    if (props.state.clock.overtime) return "Verlängerung";
-    if (phase() === "paused") return "Pause";
-    return null;
+  const badge = (): string[] => {
+    if (phase() === "over") return ["Ende"];
+    const labels = phase() === "paused" ? ["Pause"] : [];
+    if (props.state.clock.overtime) labels.push("Verlängerung");
+    return labels;
   };
 
   /** The big numbers: the penalties during a shootout, the goals otherwise. */
@@ -163,7 +163,9 @@ export function Board(props: { state: GameState; now: number }) {
           }}
         >
           {formatClock(left())}
-          <Show when={badge()}>{(label) => <Badge>{label()}</Badge>}</Show>
+          <Show when={badge().length > 0}>
+            <Badge labels={badge()} />
+          </Show>
         </div>
 
         {/* Keeps its line without a next match, so the board does not jump after the last one. */}
@@ -197,14 +199,18 @@ function Crest(props: { url: string | null; size: string }) {
 }
 
 /**
- * A label on the clock, like "Pause" or "Ende", out of the flow so showing it never moves the
- * time. It sits beside the time, outside the box.
+ * The labels on the clock, like "Pause" or "Ende", out of the flow so showing them never moves
+ * the time. They sit beside the time, outside the box, stacked when there are more than one.
  */
-function Badge(props: { children: string }) {
+function Badge(props: { labels: string[] }) {
   return (
     <span
       style={{
         position: "absolute",
+        // More than one label, like "Pause" during overtime, stack, the first on top.
+        display: "flex",
+        "flex-direction": "column",
+        "line-height": 1.15,
         "font-size": "0.2em",
         "font-weight": 700,
         "letter-spacing": "0.04em",
@@ -214,7 +220,7 @@ function Badge(props: { children: string }) {
         transform: "translateY(-50%)",
       }}
     >
-      {props.children}
+      <For each={props.labels}>{(label) => <span>{label}</span>}</For>
     </span>
   );
 }
