@@ -173,6 +173,15 @@ const TRANSPARENT = 16;
 const WHITE = 225;
 
 /**
+ * How many pixels into the crest its edge is unmixed from the white background. Crests from FuPa
+ * are compressed as JPEG, which blurs their edge and scatters faint blots into the white.
+ */
+const FRINGE = 3;
+
+/** Below this opacity an unmixed pixel of the fringe is noise and turns transparent. */
+const NOISE = 0.25;
+
+/**
  * Makes a white or transparent background transparent and returns the part of the image that is
  * left. The background is what reaches the image's edge: white inside the crest stays, as the
  * crest's outline encloses it.
@@ -180,6 +189,10 @@ const WHITE = 225;
  * White only counts as background where it reaches the edge itself. A crest that already has a
  * transparent background keeps a white outline or body that touches it, as the fill never
  * crosses from transparent pixels into white ones.
+ *
+ * Where the crest meets a white background, its edge is blended into the white, which would show
+ * as a pale halo on the board. There each pixel counts as a mix of the crest's color and white:
+ * the white is taken out and becomes transparency.
  */
 function cutOutBackground(context: CanvasRenderingContext2D): Box {
   const { width, height } = context.canvas;
@@ -193,6 +206,7 @@ function cutOutBackground(context: CanvasRenderingContext2D): Box {
 
   // A flood fill from the edges, with a stack, as recursion would overflow on large images.
   const visited = new Uint8Array(width * height);
+  const whiteBackground = new Uint8Array(width * height);
   const pending: number[] = [];
   const visit = (x: number, y: number, throughWhite: boolean) => {
     const pixel = y * width + x;
@@ -212,6 +226,7 @@ function cutOutBackground(context: CanvasRenderingContext2D): Box {
   for (let pixel = pending.pop(); pixel !== undefined; pixel = pending.pop()) {
     // Only white spreads into white, so transparent pixels never lead into the crest.
     const throughWhite = isWhite(pixel);
+    whiteBackground[pixel] = throughWhite ? 1 : 0;
     data[pixel * 4 + 3] = 0;
     const x = pixel % width;
     const y = (pixel - x) / width;
@@ -220,6 +235,7 @@ function cutOutBackground(context: CanvasRenderingContext2D): Box {
     if (y > 0) visit(x, y - 1, throughWhite);
     if (y < height - 1) visit(x, y + 1, throughWhite);
   }
+  unmixFringe(data, width, height, whiteBackground);
 
   let left = width;
   let right = -1;
@@ -238,6 +254,56 @@ function cutOutBackground(context: CanvasRenderingContext2D): Box {
   if (right < 0) return { x: 0, y: 0, width, height };
   context.putImageData(image, 0, 0);
   return { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+}
+
+/**
+ * Takes the white out of the pixels up to `FRINGE` pixels away from the white background. A pixel
+ * is read as the most opaque color that, laid over white, gives it: (255, 255, 205) is pure yellow
+ * at 20 % opacity. A dark outline is opaque already and stays as it is.
+ */
+function unmixFringe(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  whiteBackground: Uint8Array,
+): void {
+  // A breadth-first walk from the white background into the crest, to know each pixel's distance.
+  const distance = new Uint8Array(width * height);
+  const queue: number[] = [];
+  for (let pixel = 0; pixel < width * height; pixel++) {
+    if (whiteBackground[pixel]) queue.push(pixel);
+  }
+  const reach = (pixel: number, from: number) => {
+    if (whiteBackground[pixel] || distance[pixel] || data[pixel * 4 + 3] === 0) return;
+    distance[pixel] = (distance[from] ?? 0) + 1;
+    queue.push(pixel);
+  };
+  for (let head = 0; head < queue.length; head++) {
+    const pixel = queue[head]!;
+    if ((distance[pixel] ?? 0) >= FRINGE) continue;
+    const x = pixel % width;
+    const y = (pixel - x) / width;
+    if (x > 0) reach(pixel - 1, pixel);
+    if (x < width - 1) reach(pixel + 1, pixel);
+    if (y > 0) reach(pixel - width, pixel);
+    if (y < height - 1) reach(pixel + width, pixel);
+  }
+
+  for (let pixel = 0; pixel < width * height; pixel++) {
+    if (!distance[pixel]) continue;
+    const i = pixel * 4;
+    const [r, g, b] = [data[i]!, data[i + 1]!, data[i + 2]!];
+    const opacity = (255 - Math.min(r, g, b)) / 255;
+    if (opacity < NOISE) {
+      data[i + 3] = 0;
+      continue;
+    }
+    const unmix = (value: number) => 255 - (255 - value) / opacity;
+    data[i] = unmix(r);
+    data[i + 1] = unmix(g);
+    data[i + 2] = unmix(b);
+    data[i + 3] = data[i + 3]! * opacity;
+  }
 }
 
 /** The bytes of a crest, to save it as a file. */
