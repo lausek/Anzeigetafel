@@ -5,4 +5,5 @@ export * from "./Button";
 export * from "./form";
 export * from "./layout";
 export * from "./theme";
+export * from "./Sortable";
 export * from "./Tabs";

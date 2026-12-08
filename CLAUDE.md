@@ -25,9 +25,9 @@ A frontend-only scoreboard for football tournaments, opened in two windows on th
 
 A **project** is a zip saved as `.anzeigetafel` (older `.zip` files still load) with a
 `manifest.json` holding the format version, the game plan (`plan.csv`, `Team1;Team2` per line, optionally `;Gruppe`),
-the settings (`settings.json`, including the teams and their groups), the sound files and the optional
-club crests (`crests.json` naming a PNG per team). The game plan is generated from the teams (a round robin
-per group) and can then be edited by hand.
+the settings (`settings.json`, including the teams and their groups and the breaks between matches),
+the sound files and the optional club crests (`crests.json` naming a PNG per team). The game plan is
+suggested from the teams (a round robin per group) and can then be edited and reordered by hand.
 Raise the version only for changes an older Regie would read wrong.
 The Regie always publishes the full state through a `StateTransport` (BroadcastChannel for now).
 The countdown is sent as an end timestamp and the Anzeigetafel renders the clock itself.

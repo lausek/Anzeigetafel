@@ -1,3 +1,4 @@
+import { planEntries, type PlannedBreak } from "./entries";
 import type { Timing } from "./project";
 
 const MINUTE = 60_000;
@@ -23,17 +24,38 @@ export function parseTimeOfDay(text: string): string | null {
   return formatTime(hours * 60 + minutes);
 }
 
+/** When each match and each break starts, as `HH:MM`, by their index in their list. */
+export interface Schedule {
+  matches: string[];
+  breaks: string[];
+}
+
 /**
- * When each match of the plan starts, as `HH:MM`, if the tournament has a start time: the
- * matches follow each other with their play time and the break in between. Null without a
- * start time. Planned times only, a match that starts late does not shift the ones after it.
+ * When each match and break of the plan starts, if the tournament has a start time: the matches
+ * follow each other with their play time and the break in between, and a longer break pushes
+ * everything after it back by its length. Null without a start time. Planned times only, a match
+ * that starts late does not shift the ones after it.
  */
-export function plannedStarts(timing: Timing, count: number): string[] | null {
+export function plannedStarts(
+  timing: Timing,
+  matchCount: number,
+  breaks: readonly PlannedBreak[],
+): Schedule | null {
   const match = timing.startTime ? TIME_OF_DAY.exec(timing.startTime) : null;
   if (!match) return null;
-  const start = Number(match[1]) * 60 + Number(match[2]);
   const slot = (timing.durationMs + timing.breakMs) / MINUTE;
-  return Array.from({ length: count }, (_, index) => formatTime(start + index * slot));
+  const schedule: Schedule = { matches: [], breaks: [] };
+  let time = Number(match[1]) * 60 + Number(match[2]);
+  for (const entry of planEntries(matchCount, breaks)) {
+    if (entry.kind === "match") {
+      schedule.matches[entry.index] = formatTime(time);
+      time += slot;
+    } else {
+      schedule.breaks[entry.index] = formatTime(time);
+      time += breaks[entry.index]!.durationMs / MINUTE;
+    }
+  }
+  return schedule;
 }
 
 /** Minutes since midnight as `HH:MM`, wrapping past midnight. */
