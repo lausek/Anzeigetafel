@@ -1,15 +1,15 @@
 import type { GameState } from "./state";
 
 /**
- * How the Regie and the Tafel talk to each other. The Regie publishes the whole state,
- * the Tafel only listens. A Tafel that opens late asks for the current state once.
+ * How the Regie and the Anzeigetafel talk to each other. The Regie publishes the whole state,
+ * the Anzeigetafel only listens. An Anzeigetafel that opens late asks for the current state once.
  */
 export interface StateTransport {
   publish(state: GameState): void;
   subscribe(onState: (state: GameState) => void): () => void;
-  /** Tafel side: ask the Regie for the current state, and tell it a Tafel is listening. */
+  /** Anzeigetafel side: ask the Regie for the current state, and tell it an Anzeigetafel is listening. */
   announce(): void;
-  /** Regie side: called whenever a Tafel announces itself. */
+  /** Regie side: called whenever an Anzeigetafel announces itself. */
   onAnnounce(handler: () => void): () => void;
   close(): void;
 }

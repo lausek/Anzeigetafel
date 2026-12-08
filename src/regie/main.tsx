@@ -32,8 +32,8 @@ import { StorageError } from "./StorageError";
 import "../shared/base.css";
 import "./regie.css";
 
-/** A Tafel counts as connected if it announced itself this recently. */
-const TAFEL_TIMEOUT_MS = 5000;
+/** An Anzeigetafel counts as connected if it announced itself this recently. */
+const ANZEIGETAFEL_TIMEOUT_MS = 5000;
 
 const PHASE_LABEL: Record<Phase, string> = {
   ready: "Bereit",
@@ -51,8 +51,10 @@ function Regie(props: { saved: Session | null }) {
   const [view, setView] = createSignal<"start" | "live" | "settings">("start");
   const [saveFailed, setSaveFailed] = createSignal(false);
   const now = createNow();
-  const [tafelSeenAt, setTafelSeenAt] = createSignal(0);
-  const tafelConnected = createMemo(() => now() - tafelSeenAt() < TAFEL_TIMEOUT_MS);
+  const [anzeigetafelSeenAt, setAnzeigetafelSeenAt] = createSignal(0);
+  const anzeigetafelConnected = createMemo(
+    () => now() - anzeigetafelSeenAt() < ANZEIGETAFEL_TIMEOUT_MS,
+  );
 
   const transport = createBroadcastChannelTransport();
   createEffect(
@@ -83,7 +85,7 @@ function Regie(props: { saved: Session | null }) {
 
   onSettled(() => {
     const stopAnnounce = transport.onAnnounce(() => {
-      setTafelSeenAt(Date.now());
+      setAnzeigetafelSeenAt(Date.now());
       transport.publish(game.state());
     });
     const ticker = setInterval(() => game.tick(Date.now()), 100);
@@ -102,10 +104,10 @@ function Regie(props: { saved: Session | null }) {
     };
   });
 
-  const openTafel = () => {
+  const openAnzeigetafel = () => {
     window.open(
-      `${import.meta.env.BASE_URL}tafel.html`,
-      "anzeigetafel-tafel",
+      `${import.meta.env.BASE_URL}anzeigetafel.html`,
+      "anzeigetafel",
       "popup,width=1280,height=720",
     );
   };
@@ -225,15 +227,17 @@ function Regie(props: { saved: Session | null }) {
           <aside class="live__side">
             <section class="panel">
               <div class="panel__head">
-                <h2 class="panel__title">Tafel</h2>
-                <span class="muted">{tafelConnected() ? "Verbunden" : "Nicht geöffnet"}</span>
+                <h2 class="panel__title">Anzeigetafel</h2>
+                <span class="muted">
+                  {anzeigetafelConnected() ? "Verbunden" : "Nicht geöffnet"}
+                </span>
               </div>
               <div class="preview">
                 <Board state={game.state()} now={now()} />
-                <Show when={!tafelConnected()}>
+                <Show when={!anzeigetafelConnected()}>
                   <div class="preview__overlay">
-                    <button class="btn" onClick={openTafel}>
-                      Tafel öffnen
+                    <button class="btn" onClick={openAnzeigetafel}>
+                      Anzeigetafel öffnen
                     </button>
                   </div>
                 </Show>

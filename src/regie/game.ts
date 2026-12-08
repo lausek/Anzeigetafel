@@ -50,7 +50,7 @@ export function createGame(
     endingSoonMs: project.timing.endingSoonMs,
   }));
 
-  /** Everything the Tafel needs, as a plain object. */
+  /** Everything the Anzeigetafel needs, as a plain object. */
   const state = createMemo<GameState>(() => {
     const match = project.plan[project.current];
     const next = project.plan[project.current + 1];

@@ -1,9 +1,9 @@
-/** Everything the Tafel needs to render. The Regie always publishes it whole. */
+/** Everything the Anzeigetafel needs to render. The Regie always publishes it whole. */
 export interface GameState {
   home: Team;
   away: Team;
   clock: Clock;
-  /** The match after the current one, shown small on the Tafel. */
+  /** The match after the current one, shown small on the Anzeigetafel. */
   next: Match | null;
   look: Look;
 }
