@@ -519,8 +519,11 @@ function LiveMatch(props: { game: Game; now: number }) {
               onClick={async () => {
                 const confirmed = await confirmDialog({
                   title: "Zum Elfmeterschießen?",
-                  message:
-                    "Die Spielzeit ist noch nicht abgelaufen. Die Uhr hält an und das Elfmeterschießen erscheint auf der Anzeigetafel.",
+                  message: `${
+                    clock().phase === "ready"
+                      ? "Die Uhr steht auf der vollen Spielzeit."
+                      : "Die Spielzeit ist noch nicht abgelaufen."
+                  } Das Spiel endet und das Elfmeterschießen erscheint auf der Anzeigetafel.`,
                   confirmLabel: "Elfmeterschießen",
                 });
                 if (confirmed) props.game.startShootout();

@@ -215,10 +215,18 @@ export function createGame(
     isShootout,
     /** Whether the operator can send the current match to penalties before its time is up. */
     canStartShootout: () => isKnockoutDraw() && !isShootout(),
-    /** Goes to penalties in a knockout match that stands level, stopping its clock. */
+    /**
+     * Goes to penalties in a knockout match that stands level. Its time ends as if it ran out, so
+     * the clock cannot run on and the match counts as over.
+     */
     startShootout: () => {
       if (!isKnockoutDraw()) return;
-      pause();
+      stopSounds();
+      setProgress((p) => {
+        p.phase = "over";
+        p.endsAt = null;
+        p.remainingMs = 0;
+      });
       updateMatch((match) => {
         match.penalties ??= { home: 0, away: 0 };
       });
