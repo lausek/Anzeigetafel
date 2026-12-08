@@ -15,6 +15,12 @@ export interface Standing {
   goalsFor: number;
   goalsAgainst: number;
   points: number;
+  /**
+   * How many places the team moved with the group's last played match: positive is up,
+   * negative down. In the group's first match all teams were level before it, so only its
+   * winner moves up one place and its loser down one.
+   */
+  trend: number;
 }
 
 /** The table of one group, or of the whole tournament when it has no groups (`group` null). */
@@ -32,12 +38,42 @@ export const goalDifference = (s: Standing) => s.goalsFor - s.goalsAgainst;
  * Otherwise all matches make up one table.
  */
 export function computeTables(plan: PlannedMatch[], groups: string[]): GroupTable[] {
-  if (!plan.some((match) => match.group)) return [{ group: null, standings: rank(plan) }];
+  if (!plan.some((match) => match.group)) return [{ group: null, standings: withTrend(plan) }];
   return groups
     .map((group) => ({ group, matches: plan.filter((match) => match.group === group) }))
     .filter(({ matches }) => matches.length > 0)
-    .map(({ group, matches }) => ({ group, standings: rank(matches) }));
+    .map(({ group, matches }) => ({ group, standings: withTrend(matches) }));
 }
+
+/**
+ * The table of the given matches, each line with its trend: the places it moved compared to
+ * the table without the last match in the plan that has a result.
+ */
+function withTrend(matches: PlannedMatch[]): Standing[] {
+  const standings = rank(matches);
+  const played = matches.filter(counts);
+  const last = played[played.length - 1];
+  if (!last?.result) return standings;
+  if (played.length === 1) {
+    const lead = Math.sign(last.result.home - last.result.away);
+    for (const standing of standings) {
+      if (standing.team === last.home) standing.trend = lead;
+      else if (standing.team === last.away) standing.trend = -lead;
+    }
+    return standings;
+  }
+  const before = new Map(
+    rank(matches.filter((match) => match !== last)).map((s) => [s.team, s.rank]),
+  );
+  for (const standing of standings) {
+    const previous = before.get(standing.team);
+    if (previous !== undefined) standing.trend = previous - standing.rank;
+  }
+  return standings;
+}
+
+/** Whether the match counts for the table: both teams are named and it has a result. */
+const counts = (match: PlannedMatch) => Boolean(match.home && match.away && match.result);
 
 /** The table of the given matches. Each team named in them has a line, even before it played. */
 function rank(matches: PlannedMatch[]): Standing[] {
@@ -55,6 +91,7 @@ function rank(matches: PlannedMatch[]): Standing[] {
         goalsFor: 0,
         goalsAgainst: 0,
         points: 0,
+        trend: 0,
       };
       teams.set(team, standing);
     }
@@ -80,7 +117,7 @@ function rank(matches: PlannedMatch[]): Standing[] {
     if (!match.home || !match.away) continue;
     const home = line(match.home);
     const away = line(match.away);
-    if (!match.result) continue;
+    if (!counts(match) || !match.result) continue;
     record(home, match.result.home, match.result.away);
     record(away, match.result.away, match.result.home);
   }
