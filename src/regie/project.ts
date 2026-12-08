@@ -57,8 +57,8 @@ export interface Settings {
   groups: string[];
   /**
    * The teams, which the game plan is generated from (see `generatePlan`). The plan may differ
-   * from them: it can be edited by hand. Files from before the teams were kept take the teams
-   * the plan names.
+   * from them: it can be edited by hand. Importing a file adds every team the plan names, so
+   * files from before the teams were kept get theirs too.
    */
   teams: TeamEntry[];
   /** Kinds that play no sound at all, neither their own files nor the built-in one. */

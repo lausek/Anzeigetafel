@@ -42,10 +42,10 @@ export function TeamsPanel(props: { project: Store<Project>; setProject: StoreSe
   });
 
   /** The group with the fewest teams, for a new team, so the groups fill up evenly. */
-  const emptiestGroup = () =>
-    props.project.groups.reduce<string | undefined>((emptiest, group) => {
+  const emptiestGroup = (teams: readonly TeamEntry[], groups: readonly string[]) =>
+    groups.reduce<string | undefined>((emptiest, group) => {
       const size = (name: string | undefined) =>
-        props.project.teams.filter((team) => team.group === name).length;
+        teams.filter((team) => team.group === name).length;
       return emptiest === undefined || size(group) < size(emptiest) ? group : emptiest;
     }, undefined);
 
@@ -55,7 +55,7 @@ export function TeamsPanel(props: { project: Store<Project>; setProject: StoreSe
       for (const line of text.split(/\r?\n/)) {
         const name = line.trim();
         if (!isTeamName(name) || s.teams.some((team) => team.name === name)) continue;
-        const group = emptiestGroup();
+        const group = emptiestGroup(s.teams, s.groups);
         s.teams.push(group ? { name, group } : { name });
       }
     });
@@ -84,10 +84,8 @@ export function TeamsPanel(props: { project: Store<Project>; setProject: StoreSe
 
   const remove = (name: string) =>
     props.setProject((s) => {
-      s.teams.splice(
-        s.teams.findIndex((team) => team.name === name),
-        1,
-      );
+      const index = s.teams.findIndex((team) => team.name === name);
+      if (index !== -1) s.teams.splice(index, 1);
     });
 
   const setGroup = (name: string, group: string) =>
