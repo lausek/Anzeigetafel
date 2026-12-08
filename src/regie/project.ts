@@ -13,6 +13,7 @@ import {
   type TeamEntry,
 } from "./tournament";
 import { isTimeOfDay } from "./schedule";
+import type { PlannedBreak } from "./entries";
 
 export type SoundKind = "kickoff" | "goal" | "ending" | "over";
 
@@ -29,7 +30,7 @@ export interface SoundFile {
  *
  *     manifest.json         `{ "version": 1 }`, the file format's version (see `PROJECT_VERSION`)
  *     plan.csv              one match per line, `Team1;Team2`, optionally `;Gruppe` (see `parsePlan`)
- *     settings.json         current match, groups, teams, disabled sounds, times and look (optional, see `Settings`)
+ *     settings.json         current match, groups, teams, breaks, disabled sounds, times and look (optional, see `Settings`)
  *     crests.json           team name to its crest's file, e.g. `crests/1.png` (optional)
  *     crests/*.png          the club crests
  *     sounds/kickoff/*      one is picked at random when a match kicks off
@@ -61,6 +62,8 @@ export interface Settings {
    * files from before the teams were kept get theirs too.
    */
   teams: TeamEntry[];
+  /** The longer breaks between the matches of the plan. */
+  breaks: PlannedBreak[];
   /** Kinds that play no sound at all, neither their own files nor the built-in one. */
   disabledSounds: SoundKind[];
   timing: Timing;
@@ -91,6 +94,7 @@ export function emptyProject(name = "Neues Projekt"): Project {
     current: 0,
     groups: [],
     teams: [],
+    breaks: [],
     disabledSounds: [],
     timing: { durationMs: 10 * MINUTE, endingSoonMs: MINUTE, startTime: null, breakMs: 0 },
     look: { theme: "dark", teamScale: 1, clockScale: 1 },
@@ -122,8 +126,8 @@ interface Manifest {
 }
 
 export async function exportProject(project: Project): Promise<Blob> {
-  const { current, groups, teams, disabledSounds, timing, look } = project;
-  const settings: Settings = { current, groups, teams, disabledSounds, timing, look };
+  const { current, groups, teams, breaks, disabledSounds, timing, look } = project;
+  const settings: Settings = { current, groups, teams, breaks, disabledSounds, timing, look };
   const manifest: Manifest = { version: PROJECT_VERSION };
   const files: Zippable = {
     "manifest.json": strToU8(JSON.stringify(manifest, null, 2)),
@@ -262,11 +266,12 @@ function parseSettings(text: string, planLength: number): Settings {
   } catch {
     throw invalid;
   }
-  // Files from before groups, teams or disabled sounds have none.
+  // Files from before groups, teams, breaks or disabled sounds have none.
   const {
     current,
     groups = [],
     teams = [],
+    breaks = [],
     disabledSounds = [],
     timing,
     look,
@@ -286,6 +291,18 @@ function parseSettings(text: string, planLength: number): Settings {
         typeof team?.name === "string" &&
         isTeamName(team.name) &&
         (team.group === undefined || typeof team.group === "string"),
+    )
+  ) {
+    throw invalid;
+  }
+  if (
+    !Array.isArray(breaks) ||
+    !breaks.every(
+      (b) =>
+        isNumber(b?.after, 0) &&
+        Number.isInteger(b.after) &&
+        b.after <= planLength &&
+        isNumber(b.durationMs, 0),
     )
   ) {
     throw invalid;
@@ -315,6 +332,7 @@ function parseSettings(text: string, planLength: number): Settings {
     current,
     groups: groupNames,
     teams: uniqueTeams(teams, groupNames),
+    breaks: breaks.map(({ after, durationMs }) => ({ after, durationMs })),
     disabledSounds: [...new Set(disabledSounds)],
     timing: {
       durationMs: timing.durationMs,
