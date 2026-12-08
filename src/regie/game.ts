@@ -91,10 +91,17 @@ export function createGame(
     return match ? { home: shownName(match.home), away: shownName(match.away) } : null;
   };
 
-  /** Whether the current match is a knockout match that ended level, to go to penalties. */
+  /**
+   * Whether the current match is a knockout match that ended level, to go to penalties. Shown
+   * whenever its clock is not running or paused, so penalties can be entered or corrected later.
+   */
   const isShootout = () => {
     const match = project.plan[project.current];
-    return !!match?.name && isLevel(match) && (progress.phase === "over" || !!match.penalties);
+    return (
+      !!match?.name &&
+      isLevel(match) &&
+      ((progress.phase !== "running" && progress.phase !== "paused") || !!match.penalties)
+    );
   };
 
   /** Everything the Anzeigetafel needs, as a plain object. */

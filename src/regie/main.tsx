@@ -30,7 +30,13 @@ import { planEntries, type PlannedBreak } from "./entries";
 import { plannedStarts, type Schedule } from "./schedule";
 import { computeTables, goalDifference, type Standing } from "./standings";
 import { crestOf, type Crests } from "./crests";
-import { isLevel, shownName, type ResolvedMatch, type ResolvedTeam } from "./references";
+import {
+  isLevel,
+  pendingHint,
+  shownName,
+  type ResolvedMatch,
+  type ResolvedTeam,
+} from "./references";
 import { setSoundLibrary } from "./sounds";
 import { loadSession, saveSession, type Session } from "./storage";
 import { StorageError } from "./StorageError";
@@ -713,7 +719,7 @@ function PlanTable(props: {
         <TeamName
           name={shownName(resolved())}
           crest={resolved().team ? crestOf(props.crests, resolved().team!) : null}
-          pending={resolved().isRef && !resolved().team}
+          pending={resolved().isRef && !resolved().team ? pendingHint(resolved()) : null}
           crestFirst={side === "away"}
         />
       )}
@@ -992,7 +998,8 @@ const COLUMN = {
 function TeamName(props: {
   name: string;
   crest: string | null;
-  pending: boolean;
+  /** Why the reference is not decided yet, or null for a known team. */
+  pending: string | null;
   crestFirst: boolean;
 }) {
   const crest = () => (
@@ -1014,7 +1021,7 @@ function TeamName(props: {
   );
   return (
     <span
-      title={props.pending ? "Steht fest, sobald die Spiele davor gespielt sind." : undefined}
+      title={props.pending ?? undefined}
       style={props.pending ? { color: color.muted, "font-style": "italic" } : undefined}
     >
       <Show when={props.crestFirst}>{crest()}</Show>

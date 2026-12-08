@@ -2,6 +2,7 @@ import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "fflate";
 import type { Look } from "../shared/state";
 import type { PlannedMatch } from "./game";
 import { formatPlan, parsePlan, withPlanGroups } from "./plan";
+import { parseRef } from "./references";
 import { crestBytes, crestFromBytes, type Crests } from "./crests";
 import {
   DEMO_GROUPS,
@@ -29,7 +30,7 @@ export interface SoundFile {
  * Everything a tournament needs: the teams, the game plan and the sounds. Saved as a zip with the
  * extension `.anzeigetafel` (earlier versions saved `.zip`, which still loads):
  *
- *     manifest.json         `{ "version": 1 }`, the file format's version (see `PROJECT_VERSION`)
+ *     manifest.json         `{ "version": 2 }`, the file format's version (see `PROJECT_VERSION`)
  *     plan.csv              one match per line, `Team1;Team2`, optionally `;Gruppe;Name` (see `parsePlan`)
  *     settings.json         current match, groups, teams, breaks, disabled sounds, times and look (optional, see `Settings`)
  *     crests.json           team name to its crest's file, e.g. `crests/1.png` (optional)
@@ -118,10 +119,22 @@ export function demoProject(): Project {
 /**
  * The version of the project file format. Raise it only for a change that a Regie which knows
  * the previous version would read wrong; additions it can safely ignore keep the version. Files
- * from before the manifest have no version and count as version 1. Once there is a version 2,
+ * from before the manifest have no version and count as version 1. Once a version needs it,
  * `importProject` reads older files by migrating them step by step.
+ *
+ * Version 2 adds named matches (knockout matches with penalties) and references to other
+ * matches' outcomes as teams, which a version 1 Regie would count as ordinary matches and teams.
+ * A project without them is saved as version 1, so older Regies still open it.
  */
-export const PROJECT_VERSION = 1;
+export const PROJECT_VERSION = 2;
+
+/** The oldest version that reads the project right. */
+function versionOf(project: Project): number {
+  const needsKnockout = project.plan.some(
+    (match) => !!match.name || !!parseRef(match.home) || !!parseRef(match.away),
+  );
+  return needsKnockout ? 2 : 1;
+}
 
 /** The extension project files are saved with. */
 export const PROJECT_EXTENSION = "anzeigetafel";
@@ -136,7 +149,7 @@ interface Manifest {
 export async function exportProject(project: Project): Promise<Blob> {
   const { current, groups, teams, breaks, disabledSounds, timing, look } = project;
   const settings: Settings = { current, groups, teams, breaks, disabledSounds, timing, look };
-  const manifest: Manifest = { version: PROJECT_VERSION };
+  const manifest: Manifest = { version: versionOf(project) };
   const files: Zippable = {
     "manifest.json": strToU8(JSON.stringify(manifest, null, 2)),
     "plan.csv": strToU8(formatPlan(project.plan)),

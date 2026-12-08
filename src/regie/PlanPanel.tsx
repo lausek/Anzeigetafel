@@ -17,7 +17,7 @@ import { moveEntry, planEntries } from "./entries";
 import type { Game } from "./game";
 import { isCsvCell, parsePlan, withPlanGroups } from "./plan";
 import { decodeText, type Project } from "./project";
-import { shownName, type ResolvedTeam } from "./references";
+import { pendingHint, shownName, type ResolvedTeam } from "./references";
 import { plannedStarts } from "./schedule";
 import {
   generateFinals,
@@ -108,7 +108,7 @@ export function PlanPanel(props: {
           `Jedes Team spielt einmal gegen jedes andere${hasGroups() ? " seiner Gruppe" : ""}${plan.some((match) => match.name) ? ", danach die Finalrunde" : ""}, ${plan.length} Spiele.`,
           played > 0
             ? `Die Ergebnisse von ${played === 1 ? "einem Spiel" : `${played} Spielen`} gehen verloren.`
-            : `Die bisherigen Spiele werden ersetzt, die Pausen bleiben an ihrem Platz${plan.some((match) => match.name) ? ". Vor dem Halbfinale und dem Spiel um Platz 3 kommt je eine halbe Stunde Pause dazu" : ""}.`,
+            : `Die bisherigen Spiele und Pausen werden ersetzt${plan.some((match) => match.name) ? ". Vor dem Halbfinale und dem Spiel um Platz 3 kommt je eine halbe Stunde Pause" : ""}.`,
         ].join(" "),
         confirmLabel: "Übernehmen",
         danger: played > 0,
@@ -118,8 +118,8 @@ export function PlanPanel(props: {
     }
     props.setProject((s) => {
       s.plan = plan.map((match) => ({ ...match }));
-      keepBreaksInPlan(s);
-      s.breaks = withFinalsBreaks(s.plan, s.breaks);
+      // A suggestion starts afresh: earlier breaks would sit in the wrong place in the new plan.
+      s.breaks = withFinalsBreaks(s.plan, []);
     });
     props.game.loadMatch(0);
   };
@@ -416,9 +416,7 @@ function refHint(team: ResolvedTeam | undefined): {
 } {
   if (!team?.isRef) return {};
   return {
-    title: team.team
-      ? `Steht fest: ${shownName(team)}`
-      : "Steht fest, sobald die Spiele davor gespielt sind.",
+    title: team.team ? `Steht fest: ${shownName(team)}` : pendingHint(team),
     style: { "font-style": "italic" },
   };
 }
