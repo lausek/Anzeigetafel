@@ -58,6 +58,8 @@ function complete(stored: Partial<Project>): Project {
     ...stored,
     sounds: { ...empty.sounds, ...stored.sounds },
     timing: { ...empty.timing, ...stored.timing },
+    // Sessions from before the layouts have none.
+    look: { ...empty.look, ...stored.look },
   };
   return {
     ...project,

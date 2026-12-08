@@ -1,6 +1,7 @@
 import { createMemo, createStore, type Store, type StoreSetter } from "solid-js";
 import type { Clock, GameState, Look, Match, Phase, Score, Team } from "../shared/state";
 import { crestOf } from "./crests";
+import { createTeamLooks } from "./teamLooks";
 import type { Project, SoundKind } from "./project";
 import { isLevel, resolvePlan, shownName } from "./references";
 import {
@@ -95,10 +96,14 @@ export function createGame(
     endingSoonMs: project.timing.endingSoonMs,
   }));
 
+  const looks = createTeamLooks(project);
+
   const team = (name: string, goals: number): Team => ({
     name,
     goals,
     crest: crestOf(project.crests, name),
+    code: looks.code(name),
+    color: looks.color(name),
   });
 
   /**
@@ -348,6 +353,8 @@ export function createGame(
       setProject((s) => {
         Object.assign(s.look, look);
       }),
+    /** Each team's code and color, also for the team list and the preview. */
+    looks,
   };
 }
 

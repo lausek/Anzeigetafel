@@ -7,6 +7,10 @@ export interface TeamEntry {
   name: string;
   /** One of the project's groups. Optional: a tournament without groups has none. */
   group?: string;
+  /** The team's code typed in by hand, e.g. "FCB". Without it, the name gives one. */
+  code?: string;
+  /** The club color picked by hand, as `#rrggbb`. Without it, the crest gives one. */
+  color?: string;
 }
 
 /**

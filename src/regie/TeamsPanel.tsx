@@ -4,14 +4,19 @@ import { Button, color, Muted, Panel, radius, Row, Select, TextButton, TextInput
 import { bestFupaCrest } from "./crests";
 import { editCrest } from "./CrestSearch";
 import { confirmDialog } from "./Dialog";
-import type { Project } from "./project";
+import { isTeamCode, type Project } from "./project";
+import type { TeamLooks } from "./teamLooks";
 import { canNameTeam, type TeamEntry } from "./tournament";
 
 /** Names for new groups, in the order they are added. */
 const GROUP_NAMES = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
 
 /** The teams of the tournament, their groups and their crests. The game plan is made from them. */
-export function TeamsPanel(props: { project: Store<Project>; setProject: StoreSetter<Project> }) {
+export function TeamsPanel(props: {
+  project: Store<Project>;
+  setProject: StoreSetter<Project>;
+  looks: TeamLooks;
+}) {
   /** Groups are opt-in: without any defined, nothing about them shows up. */
   const hasGroups = () => props.project.groups.length > 0;
   /** The next free letter for a new group, or undefined once all are taken. */
@@ -32,6 +37,9 @@ export function TeamsPanel(props: { project: Store<Project>; setProject: StoreSe
       // As wide as the header's "Wappen", which is wider than the crest.
       "56px",
       "minmax(0, 1fr)",
+      // Kürzel and Farbe.
+      "64px",
+      "64px",
       hasGroups() && "80px",
       "40px",
     ]
@@ -85,6 +93,28 @@ export function TeamsPanel(props: { project: Store<Project>; setProject: StoreSe
     props.setProject((s) => {
       const index = s.teams.findIndex((team) => team.name === name);
       if (index !== -1) s.teams.splice(index, 1);
+    });
+
+  /** Sets the code typed in by hand, or clears it. Returns false if it can't be a code. */
+  const setCode = (name: string, text: string): boolean => {
+    const code = text.trim().toLocaleUpperCase("de");
+    if (code && !isTeamCode(code)) return false;
+    props.setProject((s) => {
+      const team = s.teams.find((t) => t.name === name);
+      if (!team) return;
+      if (code) team.code = code;
+      else delete team.code;
+    });
+    return true;
+  };
+
+  /** Sets the color picked by hand, or clears it so the crest's is used again. */
+  const setColor = (name: string, value: string | null) =>
+    props.setProject((s) => {
+      const team = s.teams.find((t) => t.name === name);
+      if (!team) return;
+      if (value) team.color = value;
+      else delete team.color;
     });
 
   const setGroup = (name: string, group: string) =>
@@ -251,6 +281,8 @@ export function TeamsPanel(props: { project: Store<Project>; setProject: StoreSe
           <span style={{ "text-align": "center" }}>Wappen</span>
           {/* In line with the values, which start inside their inputs' padding. */}
           <span style={{ "padding-left": "11px" }}>Name</span>
+          <span style={{ "padding-left": "11px" }}>Kürzel</span>
+          <span>Farbe</span>
           <Show when={hasGroups()}>
             <span style={{ "padding-left": "11px" }}>Gruppe</span>
           </Show>
@@ -282,6 +314,26 @@ export function TeamsPanel(props: { project: Store<Project>; setProject: StoreSe
                     // A name that is empty or taken keeps the previous one.
                     if (!rename(team, input.value)) input.value = team.name;
                   }}
+                />
+                <TextInput
+                  bare
+                  aria-label={`${team.name}, Kürzel`}
+                  title="Für den Aufbau „Kürzel“. Leer lassen, um es aus dem Namen zu bilden."
+                  maxlength={4}
+                  value={team.code ?? ""}
+                  placeholder={props.looks.code(team.name)}
+                  onChange={(e) => {
+                    const input = e.currentTarget;
+                    // A code that can't be one keeps the previous one.
+                    if (!setCode(team.name, input.value)) input.value = team.code ?? "";
+                  }}
+                  style={{ "text-transform": "uppercase" }}
+                />
+                <ClubColor
+                  team={team.name}
+                  picked={team.color}
+                  fromCrest={props.looks.crestColor(team.name)}
+                  onChange={(value) => setColor(team.name, value)}
                 />
                 <Show when={hasGroups()}>
                   <Select
@@ -345,6 +397,60 @@ function AddTeams(props: { onAdd: (text: string) => void }) {
     </form>
   );
 }
+
+/**
+ * A team's club color: the one picked by hand, else the crest's. A picked one can be reset to
+ * the crest's again.
+ */
+function ClubColor(props: {
+  team: string;
+  picked: string | undefined;
+  fromCrest: string | null;
+  onChange: (value: string | null) => void;
+}) {
+  return (
+    <span style={{ display: "inline-flex", "align-items": "center", gap: "4px" }}>
+      <input
+        type="color"
+        aria-label={`${props.team}, Farbe`}
+        title={
+          props.picked
+            ? "Von Hand gewählt"
+            : props.fromCrest
+              ? "Aus dem Wappen"
+              : "Noch keine Farbe: wähle eine oder lade ein Wappen hoch"
+        }
+        value={props.picked ?? props.fromCrest ?? NO_COLOR}
+        onInput={(e) => props.onChange(e.currentTarget.value)}
+        style={{
+          width: "32px",
+          height: "28px",
+          padding: 0,
+          // No frame: a light line around a dark color reads as a border of its own.
+          border: "none",
+          "border-radius": radius.small,
+          background: "transparent",
+          cursor: "pointer",
+          // Without a color, the swatch is faint, so it does not read as a chosen grey.
+          opacity: props.picked || props.fromCrest ? 1 : 0.35,
+        }}
+      />
+      <Show when={props.picked}>
+        <TextButton
+          aria-label={`${props.team}, Farbe aus dem Wappen nehmen`}
+          title="Farbe aus dem Wappen nehmen"
+          onClick={() => props.onChange(null)}
+          style={{ padding: "2px 4px" }}
+        >
+          ↺
+        </TextButton>
+      </Show>
+    </span>
+  );
+}
+
+/** What the color picker shows for a team without a color. */
+const NO_COLOR = "#808080";
 
 /** A team's crest, or an empty frame. A click opens the crest's search, upload and removal. */
 function CrestButton(props: { team: string; url: string | undefined; onClick: () => void }) {

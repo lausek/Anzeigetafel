@@ -94,3 +94,27 @@ input {
 dialog::backdrop {
   background: rgb(0 0 0 / 0.6);
 }
+
+/*
+ * The browser draws a color input as a swatch inside a frame of its own, a light grey border with
+ * some padding, that inline styles cannot reach. The swatch fills the input instead, which clips
+ * it to its own rounded border.
+ */
+input[type="color"] {
+  appearance: none;
+  overflow: hidden;
+}
+
+input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+input[type="color"]::-webkit-color-swatch {
+  border: none;
+  border-radius: 0;
+}
+
+input[type="color"]::-moz-color-swatch {
+  border: none;
+  border-radius: 0;
+}

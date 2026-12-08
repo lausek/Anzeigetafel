@@ -1,8 +1,9 @@
 import { Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Board } from "../shared/Board";
-import type { GameState, Look } from "../shared/state";
+import type { GameState, Layout, Look } from "../shared/state";
 import type { Game } from "./game";
+import { teamCodes } from "./teamCodes";
 import { DEMO_GROUPS, DEMO_TEAMS, generatePlan } from "./tournament";
 import { color, Field, Panel, radius, Segmented, Slider } from "../ui";
 
@@ -56,6 +57,13 @@ export function AnzeigetafelTile(props: {
         </Show>
       </div>
 
+      <Field label="Aufbau" as="div">
+        <Segmented
+          options={LAYOUT_OPTIONS}
+          value={look().layout}
+          onChange={(layout) => props.game.setLook({ layout })}
+        />
+      </Field>
       <Field label="Farben" as="div">
         <Segmented
           options={THEMES}
@@ -85,6 +93,13 @@ export function AnzeigetafelTile(props: {
   );
 }
 
+const LAYOUT_OPTIONS = [
+  { value: "classic", label: "Klassisch" },
+  { value: "halves", label: "Hälften" },
+  { value: "row", label: "Eine Zeile" },
+  { value: "codes", label: "Kürzel" },
+] as const satisfies readonly { value: Layout; label: string }[];
+
 const THEMES = [
   { value: "dark", label: "Weiß auf Schwarz" },
   { value: "light", label: "Schwarz auf Weiß" },
@@ -96,10 +111,24 @@ const THEMES = [
  */
 export function demoState(look: Look, durationMs: number): GameState {
   const [match, next] = generatePlan(DEMO_TEAMS, DEMO_GROUPS);
+  const codes = teamCodes([match!.home, match!.away]);
   return {
     title: null,
-    home: { name: match!.home, goals: 2, crest: null },
-    away: { name: match!.away, goals: 1, crest: null },
+    // Club colors of their own, so the layouts that show them can be judged too.
+    home: {
+      name: match!.home,
+      goals: 2,
+      crest: null,
+      code: codes.get(match!.home)!,
+      color: "#1d4f91",
+    },
+    away: {
+      name: match!.away,
+      goals: 1,
+      crest: null,
+      code: codes.get(match!.away)!,
+      color: "#a3212b",
+    },
     penalties: null,
     clock: {
       phase: "ready",
