@@ -1,17 +1,20 @@
 import { createSignal, For, Show, snapshot, type Store, type StoreSetter } from "solid-js";
+import { confirmDialog } from "./ConfirmDialog";
 import type { Game } from "./game";
 import { parsePlan } from "./plan";
 import {
+  confirmReplace,
   decodeText,
   emptyProject,
   exportProject,
   fileName,
   importProject,
-  ProjectFormatError,
+  importErrorMessage,
   SOUND_KINDS,
   type Project,
   type SoundKind,
 } from "./project";
+import { pickFiles, saveFile } from "./files";
 import { playEndingSoon, playGameOver, playGoal, previewSound, stopSounds } from "./sounds";
 
 const SOUND_LABEL: Record<SoundKind, string> = {
@@ -26,9 +29,6 @@ const PLAY_BUILT_IN: Record<SoundKind, () => void> = {
   ending: playEndingSoon,
   over: playGameOver,
 };
-
-const REPLACE_WARNING =
-  "Das aktuelle Projekt wird ersetzt. Exportiere es vorher, wenn du es behalten willst.";
 
 type Message = { kind: "info" | "error"; text: string };
 
@@ -53,23 +53,18 @@ export function SettingsView(props: {
     setMessage({ kind: "info", text });
   };
 
-  const createNew = () => {
-    if (!confirm(REPLACE_WARNING)) return;
+  const createNew = async () => {
+    if (!(await confirmReplace())) return;
     replace(emptyProject(), "Neues Projekt angelegt.");
   };
 
   const importZip = async () => {
     const [file] = await pickFiles(".zip,application/zip");
-    if (!file || !confirm(REPLACE_WARNING)) return;
+    if (!file || !(await confirmReplace())) return;
     try {
       replace(await importProject(file), `Projekt „${file.name}“ importiert.`);
     } catch (error) {
-      if (error instanceof ProjectFormatError) {
-        setMessage({ kind: "error", text: error.message });
-        return;
-      }
-      console.error(error);
-      setMessage({ kind: "error", text: "Das Projekt ließ sich nicht lesen." });
+      setMessage({ kind: "error", text: importErrorMessage(error) });
     }
   };
 
@@ -93,7 +88,15 @@ export function SettingsView(props: {
       setMessage({ kind: "error", text: "In der Datei steht kein Spiel im Format Team1;Team2." });
       return;
     }
-    if (props.project.plan.length > 0 && !confirm("Der Spielplan wird ersetzt. Fortfahren?")) {
+    if (
+      props.project.plan.length > 0 &&
+      !(await confirmDialog({
+        title: "Spielplan ersetzen?",
+        message: `Die ${props.project.plan.length} Spiele im Projekt werden durch die ${plan.length} aus der Datei ersetzt.`,
+        confirmLabel: "Ersetzen",
+        danger: true,
+      }))
+    ) {
       return;
     }
     props.setProject((s) => {
@@ -375,59 +378,4 @@ export function LookSettings(props: { game: Game }) {
       </label>
     </section>
   );
-}
-
-/** Opens the file dialog. Resolves with no files when it is cancelled. */
-function pickFiles(accept: string, multiple = false): Promise<File[]> {
-  return new Promise((resolve) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = accept;
-    input.multiple = multiple;
-    input.hidden = true;
-    const done = (files: File[]) => {
-      input.remove();
-      resolve(files);
-    };
-    input.addEventListener("change", () => done([...(input.files ?? [])]));
-    input.addEventListener("cancel", () => done([]));
-    // Some browsers only open the dialog for an input that is part of the page.
-    document.body.append(input);
-    input.click();
-  });
-}
-
-type SaveFilePicker = (options: {
-  suggestedName: string;
-  types: { description: string; accept: Record<string, string[]> }[];
-}) => Promise<FileSystemFileHandle>;
-
-/**
- * Saves with the browser's save dialog where there is one (Chromium), otherwise as a
- * normal download. Resolves to false when the user cancels the dialog.
- */
-async function saveFile(blob: Blob, name: string): Promise<boolean> {
-  const showSaveFilePicker = (window as { showSaveFilePicker?: SaveFilePicker }).showSaveFilePicker;
-  if (showSaveFilePicker) {
-    try {
-      const handle = await showSaveFilePicker({
-        suggestedName: name,
-        types: [{ description: "Projekt", accept: { "application/zip": [".zip"] } }],
-      });
-      const writable = await handle.createWritable();
-      await writable.write(blob);
-      await writable.close();
-      return true;
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return false;
-      throw error;
-    }
-  }
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  return true;
 }

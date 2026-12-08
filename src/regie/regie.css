@@ -192,6 +192,16 @@ input {
   background: #5ce79a;
 }
 
+.btn--danger {
+  background: var(--ending);
+  border-color: var(--ending);
+  color: #ffffff;
+}
+
+.btn--danger:hover:not(:disabled) {
+  background: #ff7a61;
+}
+
 .btn--pause {
   background: var(--pause);
   border-color: var(--pause);
@@ -614,7 +624,33 @@ input {
   font-size: 14px;
 }
 
-.start,
+.start {
+  justify-self: center;
+  align-self: start;
+  width: min(100%, 560px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 8vh;
+}
+
+.start__section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 28px;
+}
+
+.start__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.start__demo {
+  align-self: start;
+}
+
 .failure {
   justify-self: center;
   align-self: start;
@@ -675,4 +711,46 @@ input {
 .failure__apis td {
   padding: 6px 12px 6px 0;
   border-bottom: 1px solid var(--line);
+}
+
+/* Confirm dialog */
+
+.dialog {
+  width: min(calc(100% - 32px), 440px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--fg);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.5);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+.dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+}
+
+.dialog__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.dialog__message {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.dialog__buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
 }

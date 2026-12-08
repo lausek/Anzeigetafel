@@ -15,7 +15,16 @@ import { createNow } from "../shared/now";
 import { formatClock, isEndingSoon, remainingMs, type Phase } from "../shared/state";
 import { createBroadcastChannelTransport } from "../shared/transport";
 import { createGame, type Game, type PlannedMatch, type Side } from "./game";
-import { demoProject, emptyProject, type Project } from "./project";
+import { confirmDialog } from "./ConfirmDialog";
+import { pickFiles } from "./files";
+import {
+  confirmReplace,
+  demoProject,
+  emptyProject,
+  importErrorMessage,
+  importProject,
+  type Project,
+} from "./project";
 import { LookSettings, SettingsView } from "./SettingsView";
 import { setSoundLibrary } from "./sounds";
 import { loadSession, saveSession, type Session } from "./storage";
@@ -25,9 +34,6 @@ import "./regie.css";
 
 /** A Tafel counts as connected if it announced itself this recently. */
 const TAFEL_TIMEOUT_MS = 5000;
-
-const DEMO_WARNING =
-  "Die Demo ersetzt das aktuelle Projekt. Exportiere es vorher, wenn du es behalten willst.";
 
 const PHASE_LABEL: Record<Phase, string> = {
   ready: "Bereit",
@@ -104,11 +110,22 @@ function Regie(props: { saved: Session | null }) {
     );
   };
 
-  const selectMatch = (index: number) => {
-    if (game.clock().phase === "running" && !confirm("Das Spiel läuft noch. Trotzdem wechseln?"))
+  const selectMatch = async (index: number) => {
+    if (
+      game.clock().phase === "running" &&
+      !(await confirmDialog({
+        title: "Das Spiel läuft noch",
+        message: "Trotzdem zu einem anderen Spiel wechseln?",
+        confirmLabel: "Wechseln",
+      }))
+    ) {
       return;
+    }
     game.loadMatch(index);
   };
+
+  /** Whether the current project may be replaced: it is empty, or the user agrees. */
+  const mayReplace = async () => project.plan.length === 0 || (await confirmReplace());
 
   const replaceProject = (next: Project) => {
     setProject((s) => {
@@ -163,9 +180,24 @@ function Regie(props: { saved: Session | null }) {
           hasPlan={project.plan.length > 0}
           now={now()}
           onContinue={() => setView("live")}
-          onSettings={() => setView("settings")}
-          onDemo={() => {
-            if (project.plan.length > 0 && !confirm(DEMO_WARNING)) return;
+          onCreate={async () => {
+            if (!(await mayReplace())) return;
+            replaceProject(emptyProject());
+            setView("settings");
+          }}
+          onLoad={async () => {
+            const [file] = await pickFiles(".zip,application/zip");
+            if (!file || !(await mayReplace())) return null;
+            try {
+              replaceProject(await importProject(file));
+            } catch (error) {
+              return importErrorMessage(error);
+            }
+            setView("live");
+            return null;
+          }}
+          onDemo={async () => {
+            if (!(await mayReplace())) return;
             replaceProject(demoProject());
             setView("live");
           }}
@@ -216,8 +248,8 @@ function Regie(props: { saved: Session | null }) {
 }
 
 /**
- * The first page after opening the Regie. After a reload or a crash, it leads straight back
- * to the match that was running.
+ * The first page after opening the Regie: start a new project, load an exported one or try
+ * the demo. After a reload or a crash, it leads straight back to the match that was running.
  */
 function StartView(props: {
   game: Game;
@@ -227,53 +259,72 @@ function StartView(props: {
   hasPlan: boolean;
   now: number;
   onContinue: () => void;
-  onSettings: () => void;
+  onCreate: () => void;
+  /** Resolves with an error message when the project could not be loaded. */
+  onLoad: () => Promise<string | null>;
   onDemo: () => void;
 }) {
+  const [loadError, setLoadError] = createSignal<string | null>(null);
   const state = () => props.game.state();
   const left = () => formatClock(remainingMs(state().clock, props.now));
   return (
-    <section class="panel start">
-      <Show
-        when={props.hasPlan}
-        fallback={
-          <>
-            <h2 class="start__title">Anzeigetafel</h2>
-            <p class="muted">
-              Lege ein Projekt mit Spielplan und Tönen an, importiere ein exportiertes Projekt oder
-              probiere die Demo aus.
-            </p>
-            <button class="btn btn--big btn--start" onClick={() => props.onSettings()}>
-              Projekt einrichten
-            </button>
-            <button class="btn btn--ghost" onClick={() => props.onDemo()}>
-              Demo ausprobieren
-            </button>
-          </>
-        }
-      >
-        <h2 class="start__title">{props.projectName}</h2>
-        <p class="muted">
-          Spiel {props.game.current() + 1}: {state().home.name} vs. {state().away.name}
-        </p>
-        <ul class="start__status">
-          <li>
-            {state().home.goals} : {state().away.goals}
-          </li>
-          <li>{PHASE_LABEL[state().clock.phase]}</li>
-          <li>noch {left()}</li>
-        </ul>
-        <button class="btn btn--big btn--start" onClick={() => props.onContinue()}>
-          {props.resumed ? "Fortsetzen" : "Loslegen"}
-        </button>
-        <button class="btn btn--ghost" onClick={() => props.onSettings()}>
-          Projekt einrichten
-        </button>
-        <button class="btn btn--ghost" onClick={() => props.onDemo()}>
-          Demo ausprobieren
-        </button>
+    <div class="start">
+      <Show when={props.hasPlan}>
+        <section class="panel start__section">
+          <h2 class="start__title">{props.projectName}</h2>
+          <p class="muted">
+            Spiel {props.game.current() + 1}: {state().home.name} vs. {state().away.name}
+          </p>
+          <ul class="start__status">
+            <li>
+              {state().home.goals} : {state().away.goals}
+            </li>
+            <li>{PHASE_LABEL[state().clock.phase]}</li>
+            <li>noch {left()}</li>
+          </ul>
+          <button class="btn btn--big btn--start" onClick={() => props.onContinue()}>
+            {props.resumed ? "Fortsetzen" : "Loslegen"}
+          </button>
+        </section>
       </Show>
-    </section>
+
+      <section class="panel start__section">
+        <h2 class="start__title">{props.hasPlan ? "Anderes Projekt" : "Anzeigetafel"}</h2>
+        <p class="muted">
+          Ein Projekt enthält den Spielplan und die Töne eines Turniers. Lege ein neues an oder lade
+          ein exportiertes Projekt (Zip).
+        </p>
+        <div class="start__actions">
+          <button
+            class={["btn btn--big", { "btn--start": !props.hasPlan }]}
+            onClick={() => props.onCreate()}
+          >
+            Neues Projekt
+          </button>
+          <button
+            class="btn btn--big"
+            onClick={async () => {
+              setLoadError(null);
+              setLoadError(await props.onLoad());
+            }}
+          >
+            Projekt laden
+          </button>
+        </div>
+        <Show when={loadError()}>{(text) => <p class="message message--error">{text()}</p>}</Show>
+      </section>
+
+      <section class="panel start__section">
+        <h2 class="panel__title">Ausprobieren</h2>
+        <p class="muted">
+          Die Demo bringt einen fertigen Spielplan mit. So lernst du Regie und Anzeigetafel kennen,
+          bevor du dein eigenes Turnier einrichtest.
+        </p>
+        <button class="btn btn--ghost start__demo" onClick={() => props.onDemo()}>
+          Demo starten
+        </button>
+      </section>
+    </div>
   );
 }
 
@@ -308,10 +359,13 @@ function LiveMatch(props: { game: Game; now: number }) {
         <button
           class="btn btn--ghost btn--small clock__reset"
           disabled={clock().phase === "ready"}
-          onClick={() => {
-            if (confirm("Die Uhr auf die volle Spielzeit zurücksetzen? Die Tore bleiben stehen.")) {
-              props.game.resetClock();
-            }
+          onClick={async () => {
+            const confirmed = await confirmDialog({
+              title: "Uhr zurücksetzen?",
+              message: "Die Uhr springt auf die volle Spielzeit zurück. Die Tore bleiben stehen.",
+              confirmLabel: "Zurücksetzen",
+            });
+            if (confirmed) props.game.resetClock();
           }}
         >
           Uhr zurücksetzen
