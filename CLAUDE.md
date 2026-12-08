@@ -29,7 +29,7 @@ the settings (`settings.json`, including the teams and their groups and the brea
 the sound files and the optional club crests (`crests.json` naming a PNG per team). The game plan is
 suggested from the teams (a round robin per group, then, where the groups allow, semi-finals, the match for
 3rd place and the final) and can then be edited and reordered by hand. A named match, like a final, is a
-knockout match: it counts for no table and a draw goes to penalties. Its teams can be references in plain
+knockout match: it counts for no table, and after a draw the operator chooses overtime or penalties. Its teams can be references in plain
 text (`1. Gruppe A`, `2. Platz`, `Sieger Halbfinale 1`) that resolve once the matches they depend on are over.
 Raise the version only for changes an older Regie would read wrong.
 The Regie always publishes the full state through a `StateTransport` (BroadcastChannel for now).

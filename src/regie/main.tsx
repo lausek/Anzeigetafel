@@ -15,7 +15,13 @@ import { formatClock, isEndingSoon, remainingMs, type Phase } from "../shared/st
 import { createBroadcastChannelTransport } from "../shared/transport";
 import { createGame, type Game, type PlannedMatch, type Side } from "./game";
 import { AnzeigetafelTile } from "./AnzeigetafelTile";
-import { alertDialog, confirmDialog, confirmReplace, importErrorMessage } from "./Dialog";
+import {
+  alertDialog,
+  confirmDialog,
+  confirmReplace,
+  importErrorMessage,
+  overtimeDialog,
+} from "./Dialog";
 import { pickFiles } from "./files";
 import {
   demoProject,
@@ -447,6 +453,13 @@ function StartSection(props: { children: JSX.Element }) {
 /** The running match: both teams with their goals, and the clock in the middle. */
 function LiveMatch(props: { game: Game; now: number }) {
   const clock = () => props.game.clock();
+  /** Why going on to overtime or penalties needs asking first, or undefined once time is up. */
+  const earlyWarning = () => {
+    if (clock().phase === "over") return undefined;
+    return clock().phase === "ready"
+      ? "Die Uhr steht auf der vollen Spielzeit."
+      : "Die Spielzeit ist noch nicht abgelaufen.";
+  };
   const ending = () => isEndingSoon(clock(), props.now) || clock().phase === "over";
   const phaseColor = () =>
     ({ ready: color.muted, running: color.accent, paused: color.pause, over: color.ending })[
@@ -468,6 +481,7 @@ function LiveMatch(props: { game: Game; now: number }) {
             <Show when={props.game.state().title}>
               {(title) => <span style={{ color: color.fg }}>{title()} · </span>}
             </Show>
+            <Show when={clock().overtime && clock().phase !== "over"}>Verlängerung · </Show>
             {PHASE_LABEL[clock().phase]}
           </div>
           <div style={{ ...BIG_NUMBER, "font-size": "clamp(56px, 6vw, 96px)", color: timeColor() }}>
@@ -507,43 +521,59 @@ function LiveMatch(props: { game: Game; now: number }) {
             Uhr zurücksetzen
           </Button>
           {/*
-            Always there, for every match: the operator decides. Once the time is up it goes
-            straight to penalties, before that only after asking. A level knockout match goes to
-            penalties on its own when its time is up. While a shootout is shown, in any phase, it
-            discards the penalties instead, e.g. of a shootout started by mistake or of a reloaded
-            match.
+            Always there, for every match: the operator decides how a match goes on, overtime or
+            penalties. Once the time is up without asking, before that only after asking. A
+            knockout match that ended level needs one of them for a winner, so then they stand
+            out. While a shootout is shown, in any phase, its button discards the penalties
+            instead, e.g. of a shootout started by mistake or of a reloaded match.
           */}
-          <Button
-            variant="ghost"
-            size="small"
-            style={{ color: color.muted }}
-            onClick={async () => {
-              if (props.game.isShootout()) {
-                const confirmed = await confirmDialog({
-                  title: "Elfmeterschießen verwerfen?",
-                  message: "Die Elfmeter dieses Spiels werden gelöscht. Die Tore bleiben stehen.",
-                  confirmLabel: "Verwerfen",
-                });
-                if (confirmed) props.game.clearPenalties();
-                return;
-              }
-              if (clock().phase !== "over") {
-                const confirmed = await confirmDialog({
-                  title: "Zum Elfmeterschießen?",
-                  message: `${
-                    clock().phase === "ready"
-                      ? "Die Uhr steht auf der vollen Spielzeit."
-                      : "Die Spielzeit ist noch nicht abgelaufen."
-                  } Das Spiel endet und das Elfmeterschießen erscheint auf der Anzeigetafel.`,
-                  confirmLabel: "Elfmeterschießen",
-                });
-                if (!confirmed) return;
-              }
-              props.game.startShootout();
-            }}
-          >
-            {props.game.isShootout() ? "Elfmeterschießen verwerfen" : "Elfmeterschießen"}
-          </Button>
+          <Show when={props.game.needsDecision()}>
+            <div style={{ "font-size": "13px", "font-weight": 600, color: color.ending }}>
+              Unentschieden: Verlängerung oder Elfmeterschießen?
+            </div>
+          </Show>
+          <Row gap={6} style={{ "justify-content": "center" }}>
+            <Button
+              variant={props.game.needsDecision() ? "start" : "ghost"}
+              size="small"
+              style={props.game.needsDecision() ? undefined : { color: color.muted }}
+              disabled={props.game.isShootout()}
+              onClick={async () => {
+                const minutes = await overtimeDialog(earlyWarning());
+                if (minutes !== null) props.game.startOvertime(minutes);
+              }}
+            >
+              Verlängerung
+            </Button>
+            <Button
+              variant={props.game.needsDecision() ? "start" : "ghost"}
+              size="small"
+              style={props.game.needsDecision() ? undefined : { color: color.muted }}
+              onClick={async () => {
+                if (props.game.isShootout()) {
+                  const confirmed = await confirmDialog({
+                    title: "Elfmeterschießen verwerfen?",
+                    message: "Die Elfmeter dieses Spiels werden gelöscht. Die Tore bleiben stehen.",
+                    confirmLabel: "Verwerfen",
+                  });
+                  if (confirmed) props.game.clearPenalties();
+                  return;
+                }
+                const warning = earlyWarning();
+                if (warning) {
+                  const confirmed = await confirmDialog({
+                    title: "Zum Elfmeterschießen?",
+                    message: `${warning} Das Spiel endet und das Elfmeterschießen erscheint auf der Anzeigetafel.`,
+                    confirmLabel: "Elfmeterschießen",
+                  });
+                  if (!confirmed) return;
+                }
+                props.game.startShootout();
+              }}
+            >
+              {props.game.isShootout() ? "Elfmeterschießen verwerfen" : "Elfmeterschießen"}
+            </Button>
+          </Row>
         </Stack>
 
         <TeamControl game={props.game} side="away" label="Gast" />

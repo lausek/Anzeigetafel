@@ -45,6 +45,14 @@ export function Board(props: { state: GameState; now: number }) {
     "text-align": "center",
   });
 
+  /** What the clock is at, beside it: over, in overtime, or paused. */
+  const badge = () => {
+    if (phase() === "over") return "Ende";
+    if (props.state.clock.overtime) return "Verlängerung";
+    if (phase() === "paused") return "Pause";
+    return null;
+  };
+
   /** The big numbers: the penalties during a shootout, the goals otherwise. */
   const score = () => {
     const penalties = props.state.penalties;
@@ -155,12 +163,7 @@ export function Board(props: { state: GameState; now: number }) {
           }}
         >
           {formatClock(left())}
-          <Show when={phase() === "paused"}>
-            <Badge>Pause</Badge>
-          </Show>
-          <Show when={phase() === "over"}>
-            <Badge>Ende</Badge>
-          </Show>
+          <Show when={badge()}>{(label) => <Badge>{label()}</Badge>}</Show>
         </div>
 
         {/* Keeps its line without a next match, so the board does not jump after the last one. */}

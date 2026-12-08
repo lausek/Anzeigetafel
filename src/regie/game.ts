@@ -25,14 +25,14 @@ export interface PlannedMatch extends Match {
   group?: string;
   /**
    * What the match is called, e.g. "Finale". Optional. A named match is a knockout match: it
-   * counts for no table, a draw goes to penalties, and other matches can refer to its winner
-   * and loser by its name.
+   * counts for no table, and other matches can refer to its winner and loser by its name. After
+   * a draw the operator decides how it goes on: overtime or penalties.
    */
   name?: string;
   result?: Score;
   /**
-   * The penalty shootout, after a draw in a knockout match or wherever the operator called one.
-   * It decides the winner only when the goals are level, and counts for no table.
+   * The penalty shootout, in any match the operator sends to penalties. It decides the winner only
+   * when the goals are level, and counts for no table.
    */
   penalties?: Score;
 }
@@ -43,6 +43,11 @@ export interface ClockProgress {
   endsAt: number | null;
   /** Time left while paused or over. While ready, the full play time is left. */
   remainingMs: number;
+  /**
+   * Whether the clock runs extra time the operator added after the play time (see
+   * `startOvertime`). Optional: clocks saved before overtime have none.
+   */
+  overtime?: boolean;
 }
 
 const MINUTE = 60_000;
@@ -68,6 +73,7 @@ export function createGame(
     phase: progress.phase,
     endsAt: progress.endsAt,
     remainingMs: progress.phase === "ready" ? project.timing.durationMs : progress.remainingMs,
+    overtime: !!progress.overtime,
     durationMs: project.timing.durationMs,
     endingSoonMs: project.timing.endingSoonMs,
   }));
@@ -94,22 +100,33 @@ export function createGame(
     return match ? { home: shownName(match.home), away: shownName(match.away) } : null;
   };
 
+  /** Whether the current match is in a penalty shootout, which only the operator starts. */
+  const isShootout = () => !!project.plan[project.current]?.penalties;
+
   /**
-   * Whether the current match is in its penalty shootout: one the operator sent to penalties
-   * (see `startShootout`), or a knockout match that stands level once its time is up, which goes
-   * to penalties on its own.
+   * Whether the current match is a knockout match that ended level and still lacks a winner: the
+   * operator has to choose overtime or penalties.
    */
-  const isShootout = () => {
+  const needsDecision = () => {
     const match = project.plan[project.current];
-    if (!match) return false;
-    return !!match.penalties || (!!match.name && isLevel(match) && progress.phase === "over");
+    return !!match?.name && isLevel(match) && progress.phase === "over" && !match.penalties;
+  };
+
+  /** Ends the clock as if the time ran out, quietly. */
+  const endClock = () => {
+    stopSounds();
+    setProgress((p) => {
+      p.phase = "over";
+      p.endsAt = null;
+      p.remainingMs = 0;
+    });
   };
 
   /** Everything the Anzeigetafel needs, as a plain object. */
   const state = createMemo<GameState>(() => {
     const match = project.plan[project.current];
     const teams = shownTeams(project.current) ?? UNNAMED;
-    const penalties = isShootout() ? (match?.penalties ?? { home: 0, away: 0 }) : null;
+    const penalties = match?.penalties ?? null;
     return {
       title: match?.name?.trim() || null,
       home: team(teams.home, match?.result?.home ?? 0),
@@ -168,6 +185,7 @@ export function createGame(
     setProgress((p) => {
       p.phase = "ready";
       p.endsAt = null;
+      p.overtime = false;
     });
   };
 
@@ -214,6 +232,25 @@ export function createGame(
     clock,
     resolved,
     isShootout,
+    needsDecision,
+    /**
+     * Adds extra time to the current match, in any match: the operator decides. The clock waits,
+     * paused, on the extra time until it is started; the goals count on. When it is up, the
+     * operator can add more or go to penalties.
+     */
+    startOvertime: (minutes: number) => {
+      stopSounds();
+      endingSoonPlayed = false;
+      setProgress((p) => {
+        p.phase = "paused";
+        p.endsAt = null;
+        p.remainingMs = minutes * MINUTE;
+        p.overtime = true;
+      });
+      updateMatch((match) => {
+        match.result ??= { home: 0, away: 0 };
+      });
+    },
     /** Drops the current match's penalties, e.g. after it was sent to penalties by mistake. */
     clearPenalties: () =>
       setProject((s) => {
@@ -227,12 +264,7 @@ export function createGame(
      */
     startShootout: () => {
       if (isShootout()) return;
-      stopSounds();
-      setProgress((p) => {
-        p.phase = "over";
-        p.endsAt = null;
-        p.remainingMs = 0;
-      });
+      endClock();
       updateMatch((match) => {
         match.result ??= { home: 0, away: 0 };
         match.penalties ??= { home: 0, away: 0 };
@@ -255,7 +287,7 @@ export function createGame(
         match.result[side] = Math.max(0, match.result[side] + delta);
       });
     },
-    /** Counts a penalty, or takes one back, in a knockout match that ended level. */
+    /** Counts a penalty, or takes one back, in the current match's shootout. */
     penalty: (side: Side, delta: 1 | -1) =>
       updateMatch((match) => {
         match.penalties ??= { home: 0, away: 0 };

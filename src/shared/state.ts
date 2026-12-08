@@ -28,6 +28,8 @@ export interface Clock {
   endsAt: number | null;
   /** Time left while not running, and at the moment the clock was last started. */
   remainingMs: number;
+  /** Whether the clock runs extra time after the play time. */
+  overtime: boolean;
   /** From this much time left on, the clock shows "ending soon". */
   endingSoonMs: number;
 }

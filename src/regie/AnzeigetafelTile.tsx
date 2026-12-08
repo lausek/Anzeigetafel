@@ -101,7 +101,14 @@ export function demoState(look: Look, durationMs: number): GameState {
     home: { name: match!.home, goals: 2, crest: null },
     away: { name: match!.away, goals: 1, crest: null },
     penalties: null,
-    clock: { phase: "ready", durationMs, endsAt: null, remainingMs: durationMs, endingSoonMs: 0 },
+    clock: {
+      phase: "ready",
+      durationMs,
+      endsAt: null,
+      remainingMs: durationMs,
+      endingSoonMs: 0,
+      overtime: false,
+    },
     next: { home: next!.home, away: next!.away },
     look,
   };
