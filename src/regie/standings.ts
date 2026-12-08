@@ -16,8 +16,7 @@ export interface Standing {
   goalsAgainst: number;
   points: number;
   /**
-   * How many places the team moved with the group's match on the board, or with its last
-   * match with a result in plan order when the board shows another group: positive is up,
+   * How many places the team moved with the group's last played match: positive is up,
    * negative down. In the group's first match all teams were level before it, so only its
    * winner moves up one place and its loser down one.
    */
@@ -36,32 +35,24 @@ export const goalDifference = (s: Standing) => s.goalsFor - s.goalsAgainst;
  * The tables of the tournament. Every match with a result counts, the one on the board too,
  * so the table moves live with its score. If any match has a group, there is one table per
  * group, in the order of `groups`, and matches without a group (e.g. finals) count for none.
- * Otherwise all matches make up one table. `current` is the match on the board, if any.
+ * Otherwise all matches make up one table.
  */
-export function computeTables(
-  plan: PlannedMatch[],
-  groups: string[],
-  current?: PlannedMatch,
-): GroupTable[] {
-  if (!plan.some((match) => match.group)) {
-    return [{ group: null, standings: withTrend(plan, current) }];
-  }
+export function computeTables(plan: PlannedMatch[], groups: string[]): GroupTable[] {
+  if (!plan.some((match) => match.group)) return [{ group: null, standings: withTrend(plan) }];
   return groups
     .map((group) => ({ group, matches: plan.filter((match) => match.group === group) }))
     .filter(({ matches }) => matches.length > 0)
-    .map(({ group, matches }) => ({ group, standings: withTrend(matches, current) }));
+    .map(({ group, matches }) => ({ group, standings: withTrend(matches) }));
 }
 
 /**
  * The table of the given matches, each line with its trend: the places it moved compared to
- * the table without one match. That is the match on the board if it is among them and has a
- * result, so the order the matches are played in does not matter. Otherwise it is the last
- * match in the plan that has a result.
+ * the table without the match that kicked off last, whatever its place in the plan.
  */
-function withTrend(matches: PlannedMatch[], current?: PlannedMatch): Standing[] {
+function withTrend(matches: PlannedMatch[]): Standing[] {
   const standings = rank(matches);
   const played = matches.filter(counts);
-  const last = current && played.includes(current) ? current : played[played.length - 1];
+  const last = lastPlayed(played);
   if (!last?.result) return standings;
   if (played.length === 1) {
     const lead = Math.sign(last.result.home - last.result.away);
@@ -79,6 +70,18 @@ function withTrend(matches: PlannedMatch[], current?: PlannedMatch): Standing[] 
     if (previous !== undefined) standing.trend = previous - standing.rank;
   }
   return standings;
+}
+
+/**
+ * The match that kicked off last. Results from before kickoff times were recorded count as
+ * played before all others, in plan order.
+ */
+function lastPlayed(played: PlannedMatch[]): PlannedMatch | undefined {
+  return played.reduce<PlannedMatch | undefined>(
+    (last, match) =>
+      !last || (match.playedAt ?? -Infinity) >= (last.playedAt ?? -Infinity) ? match : last,
+    undefined,
+  );
 }
 
 /** Whether the match counts for the table: both teams are named and it has a result. */

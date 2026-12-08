@@ -599,12 +599,7 @@ function PlanTile(props: {
           <Show
             when={view() === "plan"}
             fallback={
-              <StandingsTables
-                plan={props.plan}
-                groups={props.groups}
-                current={props.current}
-                crests={props.crests}
-              />
+              <StandingsTables plan={props.plan} groups={props.groups} crests={props.crests} />
             }
           >
             <PlanTable
@@ -738,15 +733,8 @@ function PlanTable(props: {
  * The standings, one table per group. The match on the board counts with its current score,
  * so the table moves with every goal.
  */
-function StandingsTables(props: {
-  plan: PlannedMatch[];
-  groups: string[];
-  current: number;
-  crests: Crests;
-}) {
-  const tables = createMemo(() =>
-    computeTables(props.plan, props.groups, props.plan[props.current]),
-  );
+function StandingsTables(props: { plan: PlannedMatch[]; groups: string[]; crests: Crests }) {
+  const tables = createMemo(() => computeTables(props.plan, props.groups));
   return (
     <Show
       when={tables().some((table) => table.standings.length > 0)}

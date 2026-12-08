@@ -23,6 +23,21 @@ export interface PlannedMatch extends Match {
   /** The group the match belongs to, e.g. "A". Optional: most plans have no groups. */
   group?: string;
   result?: Score;
+  /**
+   * When the match kicked off, in milliseconds since the epoch. Matches are not always played
+   * in plan order, so this is how the table knows which one was played last. Results from
+   * before it was recorded have none.
+   */
+  playedAt?: number;
+}
+
+/** Marks the match as played, the first time only: it gets a result and its kickoff time. */
+function markPlayed(match: PlannedMatch): Score {
+  if (!match.result) {
+    match.result = { home: 0, away: 0 };
+    match.playedAt = Date.now();
+  }
+  return match.result;
 }
 
 /** Where the clock of the current match stands. Its times live in the project. */
@@ -105,9 +120,7 @@ export function createGame(
       p.remainingMs = remainingMs;
     });
     // A result marks the match as played.
-    updateMatch((match) => {
-      match.result ??= { home: 0, away: 0 };
-    });
+    updateMatch(markPlayed);
   };
 
   const pause = () => {
@@ -183,8 +196,8 @@ export function createGame(
       if (delta < 0) stopGoal();
       else if (soundOn("goal")) playGoal();
       updateMatch((match) => {
-        match.result ??= { home: 0, away: 0 };
-        match.result[side] = Math.max(0, match.result[side] + delta);
+        const result = markPlayed(match);
+        result[side] = Math.max(0, result[side] + delta);
       });
     },
     rename: (side: Side, name: string) =>
