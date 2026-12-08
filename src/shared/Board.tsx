@@ -45,19 +45,12 @@ export function Board(props: { state: GameState; now: number }) {
     "text-align": "center",
   });
 
-  /** A team's penalties, framed under its goals so they read as a score of their own. */
-  const penaltyCount = (area: string): JSX.CSSProperties => ({
-    "grid-area": area,
-    "justify-self": "center",
-    "min-width": "1.6em",
-    padding: "0.05em 0.4em",
-    border: `0.4cqmin solid ${palette().line}`,
-    "border-radius": "0.3em",
-    "font-size": team(10),
-    "font-weight": 800,
-    "line-height": 1.1,
-    "text-align": "center",
-  });
+  /** The big numbers: the penalties during a shootout, the goals otherwise. */
+  const score = () => {
+    const penalties = props.state.penalties;
+    if (penalties) return penalties;
+    return { home: props.state.home.goals, away: props.state.away.goals };
+  };
 
   return (
     <div style={{ "container-type": "size", width: "100%", height: "100%" }}>
@@ -81,9 +74,9 @@ export function Board(props: { state: GameState; now: number }) {
             width: "100%",
             display: "grid",
             "grid-template-columns": "1fr auto 1fr",
-            // The shootout sits under the score it extends: each team's penalties under its
-            // goals, and what they are under the colon.
-            "grid-template-areas": `"title title title" "home-name . away-name" "home-goals colon away-goals" "home-penalties shootout away-penalties"`,
+            // During a shootout, the big numbers are the penalties and a note under them keeps
+            // the match's score.
+            "grid-template-areas": `"title title title" "home-name . away-name" "home-goals colon away-goals" "note note note"`,
             "align-items": "center",
             "column-gap": "4cqmin",
             "row-gap": "1cqmin",
@@ -111,7 +104,7 @@ export function Board(props: { state: GameState; now: number }) {
             <Crest url={props.state.home.crest} size={team(16)} />
             {props.state.home.name}
           </div>
-          <div style={goals("home-goals")}>{props.state.home.goals}</div>
+          <div style={goals("home-goals")}>{score().home}</div>
           <div
             style={{
               "grid-area": "colon",
@@ -124,33 +117,22 @@ export function Board(props: { state: GameState; now: number }) {
           >
             :
           </div>
-          <div style={goals("away-goals")}>{props.state.away.goals}</div>
+          <div style={goals("away-goals")}>{score().away}</div>
           <Show when={props.state.penalties}>
-            {(penalties) => (
-              <>
-                <div style={penaltyCount("home-penalties")}>{penalties().home}</div>
-                <div
-                  style={{
-                    "grid-area": "shootout",
-                    // Takes no width of its own and overflows to both sides, so the middle
-                    // column keeps the colon's width and the score does not shift.
-                    width: 0,
-                    "justify-self": "center",
-                    display: "flex",
-                    "justify-content": "center",
-                    "white-space": "nowrap",
-                    "font-size": team(3.2),
-                    "font-weight": 700,
-                    "letter-spacing": "0.08em",
-                    "text-transform": "uppercase",
-                    color: palette().muted,
-                  }}
-                >
-                  Elfmeterschießen
-                </div>
-                <div style={penaltyCount("away-penalties")}>{penalties().away}</div>
-              </>
-            )}
+            <div
+              style={{
+                "grid-area": "note",
+                "margin-top": "1cqmin",
+                "text-align": "center",
+                "font-size": team(3.6),
+                "font-weight": 700,
+                "letter-spacing": "0.06em",
+                color: palette().muted,
+              }}
+            >
+              <span style={{ "text-transform": "uppercase" }}>Elfmeterschießen</span>
+              {" · "}nach {props.state.home.goals} : {props.state.away.goals}
+            </div>
           </Show>
           <div style={name("away-name")}>
             <Crest url={props.state.away.crest} size={team(16)} />
