@@ -1,5 +1,6 @@
 import { createMemo, createStore, type Store, type StoreSetter } from "solid-js";
-import type { Clock, GameState, Look, Match, Phase } from "../shared/state";
+import type { Clock, GameState, Look, Match, Phase, Team } from "../shared/state";
+import { crestOf } from "./crests";
 import type { Project } from "./project";
 import { playEndingSoon, playGameOver, playGoal, stopGoal, stopSounds } from "./sounds";
 
@@ -52,13 +53,19 @@ export function createGame(
     endingSoonMs: project.timing.endingSoonMs,
   }));
 
+  const team = (name: string, goals: number): Team => ({
+    name,
+    goals,
+    crest: crestOf(project.crests, name),
+  });
+
   /** Everything the Anzeigetafel needs, as a plain object. */
   const state = createMemo<GameState>(() => {
     const match = project.plan[project.current];
     const next = project.plan[project.current + 1];
     return {
-      home: { name: match?.home ?? UNNAMED.home, goals: match?.result?.home ?? 0 },
-      away: { name: match?.away ?? UNNAMED.away, goals: match?.result?.away ?? 0 },
+      home: team(match?.home ?? UNNAMED.home, match?.result?.home ?? 0),
+      away: team(match?.away ?? UNNAMED.away, match?.result?.away ?? 0),
       clock: clock(),
       next: next ? { home: next.home, away: next.away } : null,
       look: { ...project.look },

@@ -26,6 +26,10 @@ export function Board(props: { state: GameState; now: number }) {
   const name = (area: string): JSX.CSSProperties => ({
     "grid-area": area,
     "align-self": "end",
+    display: "flex",
+    "flex-direction": "column",
+    "align-items": "center",
+    gap: team(2),
     "font-size": team(6),
     "font-weight": 700,
     "line-height": 1.1,
@@ -69,7 +73,10 @@ export function Board(props: { state: GameState; now: number }) {
             "row-gap": "1cqmin",
           }}
         >
-          <div style={name("home-name")}>{props.state.home.name}</div>
+          <div style={name("home-name")}>
+            <Crest url={props.state.home.crest} size={team(16)} />
+            {props.state.home.name}
+          </div>
           <div style={goals("home-goals")}>{props.state.home.goals}</div>
           <div
             style={{
@@ -84,7 +91,10 @@ export function Board(props: { state: GameState; now: number }) {
             :
           </div>
           <div style={goals("away-goals")}>{props.state.away.goals}</div>
-          <div style={name("away-name")}>{props.state.away.name}</div>
+          <div style={name("away-name")}>
+            <Crest url={props.state.away.crest} size={team(16)} />
+            {props.state.away.name}
+          </div>
         </div>
 
         <div
@@ -121,6 +131,21 @@ export function Board(props: { state: GameState; now: number }) {
         </Show>
       </div>
     </div>
+  );
+}
+
+/** A club crest, fit into a square so crests of any shape take the same room. */
+function Crest(props: { url: string | null; size: string }) {
+  return (
+    <Show when={props.url}>
+      {(url) => (
+        <img
+          src={url()}
+          alt=""
+          style={{ width: props.size, height: props.size, "object-fit": "contain" }}
+        />
+      )}
+    </Show>
   );
 }
 

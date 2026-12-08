@@ -11,6 +11,8 @@ export interface GameState {
 export interface Team {
   name: string;
   goals: number;
+  /** The club crest as an image URL, or null for a team without one. */
+  crest: string | null;
 }
 
 export type Phase = "ready" | "running" | "paused" | "over";

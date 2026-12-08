@@ -25,12 +25,16 @@ A frontend-only scoreboard for football tournaments, opened in two windows on th
 
 A **project** is a zip saved as `.anzeigetafel` (older `.zip` files still load) with a
 `manifest.json` holding the format version, the game plan (`plan.csv`, `Team1;Team2` per line, optionally `;Gruppe`)
-and the sound files. Raise the version only for changes an older Regie would read wrong.
+the sound files and the optional club crests (`crests.json` naming a PNG per team).
+Raise the version only for changes an older Regie would read wrong.
 The Regie always publishes the full state through a `StateTransport` (BroadcastChannel for now).
 The countdown is sent as an end timestamp and the Anzeigetafel renders the clock itself.
 
 Rely only on long-supported browser APIs. Newer ones (`showSaveFilePicker`, Window Management,
 `setSinkId`, Wake Lock) are optional enhancements with a working fallback.
+
+The only outside service is FuPa's undocumented club search (`search.fupa.net`), used to find
+crests. It is optional: a found crest is copied into the project, and crests can always be uploaded.
 
 The old VB.NET desktop app is tagged `latest-legacy`.
 

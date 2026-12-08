@@ -2,6 +2,7 @@ import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "fflate";
 import type { Look } from "../shared/state";
 import type { PlannedMatch } from "./game";
 import { DEMO_PLAN, formatPlan, parsePlan, withPlanGroups } from "./plan";
+import { crestBytes, crestFromBytes, teamsOf, type Crests } from "./crests";
 
 export type SoundKind = "goal" | "ending" | "over";
 
@@ -19,6 +20,8 @@ export interface SoundFile {
  *     manifest.json         `{ "version": 1 }`, the file format's version (see `PROJECT_VERSION`)
  *     plan.csv              one match per line, `Team1;Team2`, optionally `;Gruppe` (see `parsePlan`)
  *     settings.json         current match, groups, times and look (optional, see `Settings`)
+ *     crests.json           team name to its crest's file, e.g. `crests/1.png` (optional)
+ *     crests/*.png          the club crests
  *     sounds/goal/*         one is picked at random when a goal is scored
  *     sounds/ending/*       one is picked at random when the match is ending soon
  *     sounds/over/*         one is picked at random when the match is over
@@ -29,6 +32,8 @@ export interface Project extends Settings {
   name: string;
   plan: PlannedMatch[];
   sounds: Record<SoundKind, SoundFile[]>;
+  /** Optional: a team without a crest shows only its name. */
+  crests: Crests;
 }
 
 export interface Settings {
@@ -56,6 +61,7 @@ export function emptyProject(name = "Neues Projekt"): Project {
     name,
     plan: [],
     sounds: { goal: [], ending: [], over: [] },
+    crests: {},
     current: 0,
     groups: [],
     timing: { durationMs: 10 * MINUTE, endingSoonMs: MINUTE },
@@ -94,6 +100,7 @@ export async function exportProject(project: Project): Promise<Blob> {
     "plan.csv": strToU8(formatPlan(project.plan)),
     "settings.json": strToU8(JSON.stringify(settings, null, 2)),
   };
+  Object.assign(files, crestFiles(project));
   for (const kind of SOUND_KINDS) {
     for (const sound of project.sounds[kind]) {
       // Audio is compressed already, deflating it again only costs time.
@@ -106,6 +113,25 @@ export async function exportProject(project: Project): Promise<Blob> {
   // Typed as plain bytes, not as a zip: a browser saving it as a download could otherwise
   // "fix" the extension to `.zip`.
   return new Blob([zipSync(files)], { type: "application/octet-stream" });
+}
+
+/**
+ * `crests.json` and the crest files. Only teams of the plan keep their crest: one that was
+ * renamed or removed would otherwise stay in the project unseen.
+ */
+function crestFiles(project: Project): Zippable {
+  const index: Record<string, string> = {};
+  const files: Zippable = {};
+  for (const team of teamsOf(project.plan)) {
+    const crest = project.crests[team];
+    if (!crest) continue;
+    const path = `crests/${Object.keys(index).length + 1}.png`;
+    index[team] = path;
+    // PNG is compressed already.
+    files[path] = [crestBytes(crest), { level: 0 }];
+  }
+  if (Object.keys(index).length === 0) return {};
+  return { ...files, "crests.json": strToU8(JSON.stringify(index, null, 2)) };
 }
 
 export class ProjectFormatError extends Error {}
@@ -139,6 +165,8 @@ export async function importProject(file: File): Promise<Project> {
     Object.assign(project, parseSettings(strFromU8(entries[settingsPath]!), project.plan.length));
   }
   project.groups = withPlanGroups(project.groups, project.plan);
+  const crestsPath = paths.find((path) => /(^|\/)crests\.json$/i.test(path));
+  if (crestsPath) project.crests = readCrests(entries, crestsPath);
   for (const path of paths) {
     const match = /(?:^|\/)sounds\/(goal|ending|over)\/([^/]+)$/i.exec(path);
     if (!match) continue;
@@ -150,6 +178,28 @@ export async function importProject(file: File): Promise<Project> {
     });
   }
   return project;
+}
+
+/** Reads `crests.json` and the files it names, which lie next to it. */
+function readCrests(entries: Record<string, Uint8Array>, indexPath: string): Crests {
+  const invalid = new ProjectFormatError("Die Datei crests.json im Projekt ist ungültig.");
+  let index: unknown;
+  try {
+    index = JSON.parse(strFromU8(entries[indexPath]!));
+  } catch {
+    throw invalid;
+  }
+  if (typeof index !== "object" || index === null || Array.isArray(index)) throw invalid;
+  const folder = indexPath.slice(0, indexPath.lastIndexOf("/") + 1);
+  const crests: Crests = {};
+  for (const [team, path] of Object.entries(index)) {
+    const bytes = typeof path === "string" ? entries[folder + path] : undefined;
+    if (!bytes) {
+      throw new ProjectFormatError(`Im Projekt fehlt das Wappen von ${team} (${String(path)}).`);
+    }
+    crests[team.trim()] = crestFromBytes(bytes);
+  }
+  return crests;
 }
 
 /** Files the OS adds to a zip: Finder's `__MACOSX/` and `._*` copies, `.DS_Store`, `Thumbs.db`. */

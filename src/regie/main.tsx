@@ -151,6 +151,7 @@ function Regie(props: { saved: Session | null }) {
       s.name = next.name;
       s.plan = next.plan;
       s.sounds = next.sounds;
+      s.crests = next.crests;
       s.current = next.current;
       s.groups = next.groups;
       // Settings change leaf by leaf, so only what actually differs re-renders.
