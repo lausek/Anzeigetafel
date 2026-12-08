@@ -496,15 +496,12 @@ function LiveMatch(props: { game: Game; now: number }) {
             onClick={async () => {
               const confirmed = await confirmDialog({
                 title: "Uhr zurücksetzen?",
-                message: `Die Uhr springt auf die volle Spielzeit zurück. Die Tore bleiben stehen${
-                  props.game.isShootout() ? ", das Elfmeterschießen wird verworfen" : ""
-                }.`,
+                message:
+                  "Die Uhr springt auf die volle Spielzeit zurück. Die Tore und ein Elfmeterschießen bleiben stehen.",
                 confirmLabel: "Zurücksetzen",
               });
               if (!confirmed) return;
               props.game.resetClock();
-              // Undoes a shootout started by mistake, too.
-              props.game.clearPenalties();
             }}
           >
             Uhr zurücksetzen
@@ -512,16 +509,24 @@ function LiveMatch(props: { game: Game; now: number }) {
           {/*
             Always there, for every match: the operator decides. Once the time is up it goes
             straight to penalties, before that only after asking. A level knockout match goes to
-            penalties on its own when its time is up.
+            penalties on its own when its time is up. While a shootout is shown, in any phase, it
+            discards the penalties instead, e.g. of a shootout started by mistake or of a reloaded
+            match.
           */}
           <Button
             variant="ghost"
             size="small"
             style={{ color: color.muted }}
-            disabled={props.game.isShootout()}
-            aria-pressed={props.game.isShootout() ? "true" : "false"}
-            title={props.game.isShootout() ? "Das Elfmeterschießen läuft." : undefined}
             onClick={async () => {
+              if (props.game.isShootout()) {
+                const confirmed = await confirmDialog({
+                  title: "Elfmeterschießen verwerfen?",
+                  message: "Die Elfmeter dieses Spiels werden gelöscht. Die Tore bleiben stehen.",
+                  confirmLabel: "Verwerfen",
+                });
+                if (confirmed) props.game.clearPenalties();
+                return;
+              }
               if (clock().phase !== "over") {
                 const confirmed = await confirmDialog({
                   title: "Zum Elfmeterschießen?",
@@ -537,7 +542,7 @@ function LiveMatch(props: { game: Game; now: number }) {
               props.game.startShootout();
             }}
           >
-            Elfmeterschießen
+            {props.game.isShootout() ? "Elfmeterschießen verwerfen" : "Elfmeterschießen"}
           </Button>
         </Stack>
 
