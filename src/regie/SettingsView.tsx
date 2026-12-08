@@ -42,7 +42,7 @@ import {
   type SoundKind,
 } from "./project";
 import { pickFiles, saveFile } from "./files";
-import { previewBuiltIn, previewSound, stopSounds } from "./sounds";
+import { previewBuiltIn, previewSound, stopKind, stopSounds } from "./sounds";
 
 const SOUND_LABEL: Record<SoundKind, string> = {
   kickoff: "Anpfiff",
@@ -375,7 +375,7 @@ export function SettingsView(props: {
                       label="An"
                       checked={enabled(kind)}
                       onChange={(on) => {
-                        if (!on) stopSounds();
+                        if (!on) stopKind(kind);
                         props.setProject((s) => setEnabled(s, kind, on));
                       }}
                     />

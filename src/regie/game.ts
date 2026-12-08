@@ -1,6 +1,6 @@
 import { createMemo, createStore, type Store, type StoreSetter } from "solid-js";
 import type { Clock, GameState, Look, Match, Phase } from "../shared/state";
-import type { Project } from "./project";
+import type { Project, SoundKind } from "./project";
 import {
   playEndingSoon,
   playGameOver,
@@ -72,6 +72,9 @@ export function createGame(
     };
   });
 
+  /** Whether the project plays sounds of this kind at all. */
+  const soundOn = (kind: SoundKind) => !project.disabledSounds.includes(kind);
+
   /** Whether the "ending soon" sound already played in this match. */
   let endingSoonPlayed = false;
 
@@ -86,7 +89,7 @@ export function createGame(
     const { phase, remainingMs } = clock();
     if (phase !== "ready" && phase !== "paused") return;
     // Only the first start is a kickoff, resuming after a pause is not.
-    if (phase === "ready") playKickoff();
+    if (phase === "ready" && soundOn("kickoff")) playKickoff();
     setProgress((p) => {
       p.phase = "running";
       p.endsAt = Date.now() + remainingMs;
@@ -145,10 +148,10 @@ export function createGame(
         p.endsAt = null;
         p.remainingMs = 0;
       });
-      playGameOver();
+      if (soundOn("over")) playGameOver();
     } else if (left <= endingSoonMs && !endingSoonPlayed) {
       endingSoonPlayed = true;
-      playEndingSoon();
+      if (soundOn("ending")) playEndingSoon();
     }
   };
 
@@ -165,8 +168,8 @@ export function createGame(
     tick,
     toggle: () => (progress.phase === "running" ? pause() : start()),
     goal: (side: Side, delta: 1 | -1) => {
-      if (delta > 0) playGoal();
-      else stopGoal();
+      if (delta < 0) stopGoal();
+      else if (soundOn("goal")) playGoal();
       updateMatch((match) => {
         match.result ??= { home: 0, away: 0 };
         match.result[side] = Math.max(0, match.result[side] + delta);

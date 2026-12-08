@@ -92,8 +92,8 @@ function Regie(props: { saved: Session | null }) {
     },
   );
   createEffect(
-    () => [snapshot(deep(project.sounds)), [...project.disabledSounds]] as const,
-    ([sounds, disabledSounds]) => setSoundLibrary(sounds, disabledSounds),
+    () => snapshot(deep(project.sounds)),
+    (sounds) => setSoundLibrary(sounds),
   );
 
   onSettled(() => {

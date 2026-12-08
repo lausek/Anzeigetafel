@@ -13,18 +13,11 @@ const BUILT_IN: Record<SoundKind, string> = {
 /** Object URLs of the project's sounds. */
 let library = emptyLibrary();
 
-/** Kinds that play nothing at all. */
-let disabled = new Set<SoundKind>();
-
 function emptyLibrary(): Record<SoundKind, string[]> {
   return { kickoff: [], goal: [], ending: [], over: [] };
 }
 
-export function setSoundLibrary(
-  sounds: Record<SoundKind, SoundFile[]>,
-  disabledSounds: readonly SoundKind[],
-) {
-  disabled = new Set(disabledSounds);
+export function setSoundLibrary(sounds: Record<SoundKind, SoundFile[]>) {
   for (const urls of Object.values(library)) urls.forEach((url) => URL.revokeObjectURL(url));
   library = emptyLibrary();
   for (const kind of SOUND_KINDS) {
@@ -57,7 +50,6 @@ function playUrl(
 
 /** Plays one of the project's sounds, or the built-in one if the project has none. */
 function playKind(kind: SoundKind) {
-  if (disabled.has(kind)) return;
   const url = pick(library[kind]);
   // A configured sound the browser cannot play falls back to the built-in one.
   if (url) playUrl(kind, url, { fallback: BUILT_IN[kind] });
@@ -96,7 +88,12 @@ export function playGoal() {
 
 /** Stops the goal sound, e.g. when a goal was counted by mistake. Other sounds keep playing. */
 export function stopGoal() {
-  if (playing?.kind === "goal") stopSounds();
+  stopKind("goal");
+}
+
+/** Stops the sound playing right now if it is of the given kind. Other sounds keep playing. */
+export function stopKind(kind: SoundKind) {
+  if (playing?.kind === kind) stopSounds();
 }
 
 /** Plays a single file, to listen to it while setting up the project. */
