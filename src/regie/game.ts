@@ -91,18 +91,18 @@ export function createGame(
     return match ? { home: shownName(match.home), away: shownName(match.away) } : null;
   };
 
-  /**
-   * Whether the current match is a knockout match that ended level, to go to penalties. Shown
-   * whenever its clock is not running or paused, so penalties can be entered or corrected later.
-   */
-  const isShootout = () => {
+  /** Whether the current match is a knockout match that stands level. */
+  const isKnockoutDraw = () => {
     const match = project.plan[project.current];
-    return (
-      !!match?.name &&
-      isLevel(match) &&
-      ((progress.phase !== "running" && progress.phase !== "paused") || !!match.penalties)
-    );
+    return !!match?.name && isLevel(match);
   };
+
+  /**
+   * Whether the current match is in its penalty shootout: a knockout match that stands level
+   * once its time is up, or one the operator sent to penalties earlier (see `startShootout`).
+   */
+  const isShootout = () =>
+    isKnockoutDraw() && (progress.phase === "over" || !!project.plan[project.current]?.penalties);
 
   /** Everything the Anzeigetafel needs, as a plain object. */
   const state = createMemo<GameState>(() => {
@@ -213,6 +213,16 @@ export function createGame(
     clock,
     resolved,
     isShootout,
+    /** Whether the operator can send the current match to penalties before its time is up. */
+    canStartShootout: () => isKnockoutDraw() && !isShootout(),
+    /** Goes to penalties in a knockout match that stands level, stopping its clock. */
+    startShootout: () => {
+      if (!isKnockoutDraw()) return;
+      pause();
+      updateMatch((match) => {
+        match.penalties ??= { home: 0, away: 0 };
+      });
+    },
     progress,
     current: () => project.current,
     start,

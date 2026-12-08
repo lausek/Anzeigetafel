@@ -510,6 +510,25 @@ function LiveMatch(props: { game: Game; now: number }) {
           >
             Uhr zurücksetzen
           </Button>
+          {/* Once the time is up, a level knockout match goes to penalties on its own. */}
+          <Show when={props.game.canStartShootout()}>
+            <Button
+              variant="ghost"
+              size="small"
+              style={{ color: color.muted }}
+              onClick={async () => {
+                const confirmed = await confirmDialog({
+                  title: "Zum Elfmeterschießen?",
+                  message:
+                    "Die Spielzeit ist noch nicht abgelaufen. Die Uhr hält an und das Elfmeterschießen erscheint auf der Anzeigetafel.",
+                  confirmLabel: "Elfmeterschießen",
+                });
+                if (confirmed) props.game.startShootout();
+              }}
+            >
+              Elfmeterschießen
+            </Button>
+          </Show>
         </Stack>
 
         <TeamControl game={props.game} side="away" label="Gast" />
