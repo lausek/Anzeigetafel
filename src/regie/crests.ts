@@ -7,7 +7,10 @@ export type Crests = Record<string, string>;
 /** Crests are scaled down to fit this size. FuPa serves them up to 200x200. */
 const CREST_SIZE = 200;
 
-/** A club found on FuPa. */
+/** Images are scaled down to fit this size before their background is cut away. */
+const SCAN_SIZE = 4 * CREST_SIZE;
+
+/** A club or team found on FuPa. */
 export interface CrestCandidate {
   name: string;
   /** Where the club plays, e.g. "Mittelhessen · Biedenkopf". */
@@ -16,8 +19,9 @@ export interface CrestCandidate {
   imageUrl: string;
 }
 
-interface FupaClub {
+interface FupaResult {
   name: string;
+  score: number;
   image?: { path: string };
   region?: { name: string } | null;
   district?: { name: string } | null;
@@ -28,28 +32,65 @@ const FUPA_SEARCH = "https://search.fupa.net/v2/query";
 /** FuPa's crest for clubs that have none, which is no crest to us. */
 const FUPA_PLACEHOLDER = "/club/cIvXzXdhOfRP/";
 
+/** The season FuPa appends to a team's name, e.g. "TSV Kirchhain Herren 26/27". */
+const SEASON = / (\d{2})\/\d{2}$/;
+
 /**
- * Searches FuPa for clubs. FuPa has no documented API: this is the search its own site uses.
- * It allows calls from any origin, and so do its images.
+ * Searches FuPa for clubs and teams. FuPa has no documented API: this is the search its own site
+ * uses. It allows calls from any origin, and so do its images.
+ *
+ * Teams are searched too, as a team can have a crest its club lacks, e.g. one of a
+ * Spielgemeinschaft. They are searched apart from the clubs, as FuPa returns at most 20 results
+ * and the seasons of one team would crowd out the other clubs.
  */
 export async function searchFupa(query: string, signal: AbortSignal): Promise<CrestCandidate[]> {
-  const url = `${FUPA_SEARCH}?${new URLSearchParams({ q: query, type: "club" })}`;
-  const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error(`FuPa antwortete mit ${response.status}.`);
-  const clubs: FupaClub[] = await response.json();
-  return clubs.flatMap((club) => {
-    const path = club.image?.path;
-    if (!path || path.includes(FUPA_PLACEHOLDER)) return [];
-    const place = [club.region?.name, club.district?.name].filter(Boolean).join(" · ");
+  const [clubs, teams] = await Promise.all([
+    fupaQuery(query, "club", signal),
+    fupaQuery(query, "teamseason", signal),
+  ]);
+  const results = [...clubs, ...latestSeasons(teams)].sort((a, b) => b.score - a.score);
+  const seen = new Set<string>();
+  return results.flatMap((result) => {
+    const path = result.image?.path;
+    if (!path || path.includes(FUPA_PLACEHOLDER) || seen.has(path)) return [];
+    seen.add(path);
     return [
       {
-        name: club.name,
-        place,
+        name: result.name.replace(SEASON, ""),
+        place: [result.region?.name, result.district?.name].filter(Boolean).join(" · "),
         thumbnailUrl: `${path}64x64.png`,
         imageUrl: `${path}${CREST_SIZE}x${CREST_SIZE}.png`,
       },
     ];
   });
+}
+
+async function fupaQuery(query: string, type: string, signal: AbortSignal): Promise<FupaResult[]> {
+  const response = await fetch(`${FUPA_SEARCH}?${new URLSearchParams({ q: query, type })}`, {
+    signal,
+  });
+  if (!response.ok) throw new Error(`FuPa antwortete mit ${response.status}.`);
+  return response.json();
+}
+
+/** Only the latest season of each team, whose crest is the current one. */
+function latestSeasons(teams: FupaResult[]): FupaResult[] {
+  const latest = new Map<string, FupaResult>();
+  for (const team of teams) {
+    const name = team.name.replace(SEASON, "");
+    const current = latest.get(name);
+    if (!current || seasonOf(team) > seasonOf(current)) latest.set(name, team);
+  }
+  return [...latest.values()];
+}
+
+/** The year a team's season starts in, e.g. 2026 for "26/27". */
+function seasonOf(team: FupaResult): number {
+  const match = SEASON.exec(team.name);
+  if (!match) return 0;
+  const year = Number(match[1]);
+  // FuPa's seasons reach back into the 20th century.
+  return year < 70 ? 2000 + year : 1900 + year;
 }
 
 /** Reads a crest from an image file the user picked. */
@@ -63,8 +104,9 @@ export async function crestFromFile(file: Blob): Promise<string> {
 }
 
 /**
- * Loads a crest, e.g. from FuPa. It is scaled down to fit `CREST_SIZE` and encoded as PNG, so
- * a large photo doesn't bloat the project and every message to the Anzeigetafel.
+ * Loads a crest, e.g. from FuPa. A plain background around it is cut away, and it is scaled down
+ * to fit `CREST_SIZE` and encoded as PNG, so a large photo doesn't bloat the project and every
+ * message to the Anzeigetafel.
  */
 export async function crestFromUrl(url: string): Promise<string> {
   const image = new Image();
@@ -74,14 +116,97 @@ export async function crestFromUrl(url: string): Promise<string> {
   await image.decode();
   const width = image.naturalWidth || CREST_SIZE;
   const height = image.naturalHeight || CREST_SIZE;
-  const scale = Math.min(1, CREST_SIZE / Math.max(width, height));
+  // Large photos are scaled down first, as finding the background looks at every pixel.
+  const prescale = Math.min(1, SCAN_SIZE / Math.max(width, height));
+  const source = drawOnCanvas(image, Math.round(width * prescale), Math.round(height * prescale));
+  const box = contentBox(source);
+  const scale = Math.min(1, CREST_SIZE / Math.max(box.width, box.height));
+  const crest = drawOnCanvas(
+    source.canvas,
+    Math.round(box.width * scale),
+    Math.round(box.height * scale),
+    box,
+  );
+  return crest.canvas.toDataURL("image/png");
+}
+
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Draws an image, or the `from` part of it, onto a new canvas of the given size. */
+function drawOnCanvas(
+  image: CanvasImageSource,
+  width: number,
+  height: number,
+  from?: Box,
+): CanvasRenderingContext2D {
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(width * scale);
-  canvas.height = Math.round(height * scale);
+  canvas.width = Math.max(1, width);
+  canvas.height = Math.max(1, height);
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Der Browser kann keine Bilder umrechnen.");
-  context.drawImage(image, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL("image/png");
+  if (from) {
+    context.drawImage(image, from.x, from.y, from.width, from.height, 0, 0, width, height);
+  } else {
+    context.drawImage(image, 0, 0, width, height);
+  }
+  return context;
+}
+
+/** How far a color may stray from the background's and still count as background. */
+const BACKGROUND_TOLERANCE = 40;
+
+/**
+ * The part of the image that is not plain background. The background is the color all four
+ * corners share, e.g. white or transparent. Corners that differ mean the image fills its frame.
+ */
+function contentBox(context: CanvasRenderingContext2D): Box {
+  const { width, height } = context.canvas;
+  const whole = { x: 0, y: 0, width, height };
+  const { data } = context.getImageData(0, 0, width, height);
+  const pixel = (x: number, y: number) => {
+    const [r = 0, g = 0, b = 0, a = 0] = data.subarray((y * width + x) * 4);
+    return { r, g, b, a };
+  };
+  const background = pixel(0, 0);
+  const isBackground = (x: number, y: number) => {
+    const { r, g, b, a } = pixel(x, y);
+    // Fully transparent pixels are alike, whatever color they carry.
+    if (a < 16 && background.a < 16) return true;
+    const distance =
+      Math.abs(r - background.r) +
+      Math.abs(g - background.g) +
+      Math.abs(b - background.b) +
+      Math.abs(a - background.a);
+    return distance <= BACKGROUND_TOLERANCE;
+  };
+  const corners = [
+    [width - 1, 0],
+    [0, height - 1],
+    [width - 1, height - 1],
+  ] as const;
+  if (!corners.every(([x, y]) => isBackground(x, y))) return whole;
+
+  let left = width;
+  let right = -1;
+  let top = height;
+  let bottom = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (isBackground(x, y)) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  // An image of nothing but background keeps its frame.
+  if (right < 0) return whole;
+  return { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
 }
 
 /** The bytes of a crest, to save it as a file. */
