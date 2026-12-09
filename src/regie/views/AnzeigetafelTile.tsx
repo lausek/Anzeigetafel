@@ -4,7 +4,18 @@ import { Board } from "../../shared/Board";
 import type { GameState } from "../../shared/state";
 import { demoState } from "../../domain/demo";
 import type { Regie } from "../createRegie";
-import { color, Columns, Field, Panel, radius, Segmented, Slider, Stack } from "../../ui";
+import {
+  color,
+  Columns,
+  Field,
+  Panel,
+  radius,
+  Row,
+  Segmented,
+  Slider,
+  Stack,
+  TextButton,
+} from "../../ui";
 import { LAYOUT_OPTIONS, THEMES } from "./labels";
 import { DisplayModeSwitch, PauseFields } from "./PrototypeDisplayFields";
 
@@ -24,9 +35,12 @@ export function AnzeigetafelTile(props: {
       title="Anzeigetafel"
       gap={14}
       actions={
-        <Show when={props.status}>
-          <span style={{ color: color.muted, "font-size": "14px" }}>{props.status}</span>
-        </Show>
+        <Row gap={10}>
+          <Show when={props.status}>
+            <span style={{ color: color.muted, "font-size": "14px" }}>{props.status}</span>
+          </Show>
+          <ThemeToggle regie={props.regie} />
+        </Row>
       }
     >
       <BoardPreview
@@ -41,7 +55,6 @@ export function AnzeigetafelTile(props: {
       <Show when={props.regie.display.mode() === "pause"}>
         <PauseFields display={props.regie.display} now={props.regie.now()} />
       </Show>
-      <ThemeField regie={props.regie} />
     </Panel>
   );
 }
@@ -134,7 +147,7 @@ function LayoutFields(props: { regie: Regie }) {
   );
 }
 
-/** The board's colors, for everything it shows. */
+/** The board's colors, for everything it shows. On the settings page; the tile has an icon. */
 function ThemeField(props: { regie: Regie }) {
   const look = () => props.regie.game.state().look;
   return (
@@ -145,5 +158,31 @@ function ThemeField(props: { regie: Regie }) {
         onChange={(theme) => props.regie.settings.setLook({ theme })}
       />
     </Field>
+  );
+}
+
+/**
+ * Swaps the board's colors, as an icon in the tile's corner: a circle half white, half black.
+ * It names the colors it switches to.
+ */
+function ThemeToggle(props: { regie: Regie }) {
+  const theme = () => props.regie.game.state().look.theme;
+  const next = () => (theme() === "dark" ? "light" : "dark");
+  const label = () =>
+    `Farben: ${THEMES.find((t) => t.value === theme())!.label}. Umschalten auf ${
+      THEMES.find((t) => t.value === next())!.label
+    }`;
+  return (
+    <TextButton
+      aria-label={label()}
+      title={label()}
+      onClick={() => props.regie.settings.setLook({ theme: next() })}
+      style={{ display: "grid", "place-items": "center", padding: "2px", margin: "-2px 0" }}
+    >
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+        <circle cx="9" cy="9" r="7.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <path d="M9 1.5 A7.5 7.5 0 0 1 9 16.5 Z" fill="currentColor" />
+      </svg>
+    </TextButton>
   );
 }
