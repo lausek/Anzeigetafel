@@ -1,4 +1,4 @@
-import type { PlannedMatch } from "./game";
+import type { PlannedMatch } from "./match";
 
 /**
  * A longer break in the game plan, e.g. for lunch or before the finals. It sits after the first

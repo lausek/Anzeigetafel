@@ -51,6 +51,18 @@ The old VB.NET desktop app is tagged `latest-legacy`.
 
 Vite + TypeScript + Solid.js 2. `pnpm dev` starts the dev server; the Regie is `/`, the Anzeigetafel `/anzeigetafel.html`.
 
+The code is split in layers, each importing only from the ones before it:
+
+- `src/shared/`: what the Regie publishes, the transport and the board, used by both windows.
+- `src/domain/`: the tournament as plain TypeScript, without Solid or the DOM: the project and
+  its file format, the plan, references, standings, and the edits of teams and plan as functions
+  that change a plain `Project`.
+- `src/regie/*.ts`: the Regie's state and browser services. `createRegie` owns the project store
+  and wires the clock, the transport and the session; `game.ts` and `*Actions.ts` are the only code
+  that writes to the store.
+- `src/regie/views/`: the components. They read the project and call actions; they never write to
+  the store. Dialogs and every word the operator reads live here.
+
 ## Checks
 
 | What       | Command                                                    |

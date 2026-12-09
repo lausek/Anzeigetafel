@@ -1,9 +1,10 @@
 import { createMemo, createStore, type Store, type StoreSetter } from "solid-js";
-import type { Clock, GameState, Look, Match, Phase, Score, Team } from "../shared/state";
-import { crestOf } from "./crests";
-import { createTeamLooks } from "./teamLooks";
-import type { Project, SoundKind } from "./project";
-import { isLevel, resolvePlan, shownName } from "./references";
+import type { Clock, GameState, Match, Phase, Team } from "../shared/state";
+import { crestOf } from "../domain/crests";
+import { markPlayed, type PlannedMatch, type Side } from "../domain/match";
+import type { Project, SoundKind } from "../domain/project";
+import { isLevel, resolvePlan, shownName } from "../domain/references";
+import type { TeamLooks } from "./teamLooks";
 import {
   playEndingSoon,
   playGameOver,
@@ -14,46 +15,6 @@ import {
   stopGoal,
   stopSounds,
 } from "./sounds";
-
-export type Side = "home" | "away";
-
-export type { Score };
-
-/**
- * A match of the game plan. Once it has been played, it carries its result. Its teams may be
- * references to other matches' outcomes, e.g. "Sieger Halbfinale 1" (see `parseRef`).
- */
-export interface PlannedMatch extends Match {
-  /** The group the match belongs to, e.g. "A". Optional: most plans have no groups. */
-  group?: string;
-  /**
-   * What the match is called, e.g. "Finale". Optional. A named match is a knockout match: it
-   * counts for no table, and other matches can refer to its winner and loser by its name. After
-   * a draw the operator decides how it goes on: overtime or penalties.
-   */
-  name?: string;
-  result?: Score;
-  /**
-   * The penalty shootout, in any match the operator sends to penalties. It decides the winner only
-   * when the goals are level, and counts for no table.
-   */
-  penalties?: Score;
-  /**
-   * When the match kicked off, in milliseconds since the epoch. Matches are not always played
-   * in plan order, so this is how the table knows which one was played last. Results from
-   * before it was recorded have none.
-   */
-  playedAt?: number;
-}
-
-/** Marks the match as played, the first time only: it gets a result and its kickoff time. */
-function markPlayed(match: PlannedMatch): Score {
-  if (!match.result) {
-    match.result = { home: 0, away: 0 };
-    match.playedAt = Date.now();
-  }
-  return match.result;
-}
 
 /** Where the clock of the current match stands. Its times live in the project. */
 export interface ClockProgress {
@@ -81,6 +42,7 @@ const UNNAMED: Match = { home: "Heim", away: "Gast" };
 export function createGame(
   project: Store<Project>,
   setProject: StoreSetter<Project>,
+  looks: TeamLooks,
   savedProgress: ClockProgress | null,
 ) {
   const [progress, setProgress] = createStore<ClockProgress>(
@@ -95,8 +57,6 @@ export function createGame(
     durationMs: project.timing.durationMs,
     endingSoonMs: project.timing.endingSoonMs,
   }));
-
-  const looks = createTeamLooks(project);
 
   const team = (name: string, goals: number): Team => ({
     name,
@@ -228,18 +188,6 @@ export function createGame(
     if (hasNextMatch()) loadMatch(project.current + 1);
   };
 
-  /** Removes a match from the plan. The match on the board stays, unless it is the one removed. */
-  const removeMatch = (index: number) => {
-    const isCurrent = index === project.current;
-    setProject((s) => {
-      s.plan.splice(index, 1);
-      if (index < s.current) s.current--;
-      // Breaks keep their place between the matches around them.
-      for (const b of s.breaks) if (b.after > index) b.after--;
-    });
-    if (isCurrent) resetClock();
-  };
-
   /** Advances the clock. Call it often; it fires the sounds when their moment comes. */
   const tick = (now: number) => {
     const { phase, endsAt, endingSoonMs } = clock();
@@ -311,7 +259,6 @@ export function createGame(
     loadMatch,
     hasNextMatch,
     nextMatch,
-    removeMatch,
     tick,
     toggle: () => (progress.phase === "running" ? pause() : start()),
     goal: (side: Side, delta: 1 | -1) => {
@@ -332,29 +279,6 @@ export function createGame(
       updateMatch((match) => {
         match[side] = name;
       }),
-    setDurationMinutes: (minutes: number) =>
-      setProject((s) => {
-        s.timing.durationMs = minutes * MINUTE;
-      }),
-    setEndingSoonSeconds: (seconds: number) =>
-      setProject((s) => {
-        s.timing.endingSoonMs = seconds * 1000;
-      }),
-    /** The tournament's start time as `HH:MM`, or null for none. */
-    setStartTime: (time: string | null) =>
-      setProject((s) => {
-        s.timing.startTime = time;
-      }),
-    setBreakMinutes: (minutes: number) =>
-      setProject((s) => {
-        s.timing.breakMs = minutes * MINUTE;
-      }),
-    setLook: (look: Partial<Look>) =>
-      setProject((s) => {
-        Object.assign(s.look, look);
-      }),
-    /** Each team's code and color, also for the team list and the preview. */
-    looks,
   };
 }
 

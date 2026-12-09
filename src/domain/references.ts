@@ -1,4 +1,4 @@
-import type { PlannedMatch, Side } from "./game";
+import type { PlannedMatch, Side } from "./match";
 import { computeTables, type GroupTable } from "./standings";
 
 /**

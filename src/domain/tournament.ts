@@ -1,5 +1,5 @@
 import type { PlannedBreak } from "./entries";
-import type { PlannedMatch } from "./game";
+import type { PlannedMatch } from "./match";
 import { formatRef, parseRef, type TeamRef } from "./references";
 
 /** A team of the tournament, optionally in one of the project's groups. */
@@ -261,16 +261,3 @@ export function isTeamName(name: string): boolean {
 export function canNameTeam(name: string): boolean {
   return isTeamName(name) && !parseRef(name);
 }
-
-export const DEMO_GROUPS = ["A", "B"];
-
-export const DEMO_TEAMS: TeamEntry[] = [
-  { name: "FC Bayern München", group: "A" },
-  { name: "SV Werder Bremen", group: "A" },
-  { name: "Celtic Glasgow", group: "A" },
-  { name: "Olympique Marseille", group: "A" },
-  { name: "FC St. Pauli", group: "B" },
-  { name: "SV Babelsberg 03", group: "B" },
-  { name: "FC Carl Zeiss Jena", group: "B" },
-  { name: "BSG Chemie Leipzig", group: "B" },
-];

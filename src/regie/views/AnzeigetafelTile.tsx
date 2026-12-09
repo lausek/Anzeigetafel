@@ -1,0 +1,129 @@
+import { Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { Board } from "../../shared/Board";
+import type { GameState } from "../../shared/state";
+import { demoState } from "../../domain/demo";
+import type { Regie } from "../createRegie";
+import { color, Columns, Field, Panel, radius, Segmented, Slider, Stack } from "../../ui";
+import { LAYOUT_OPTIONS, THEMES } from "./labels";
+
+/**
+ * The Anzeigetafel as one tile on the Live page: a preview of the running match and how the
+ * board looks.
+ */
+export function AnzeigetafelTile(props: {
+  regie: Regie;
+  /** A short note next to the title, e.g. whether the Anzeigetafel is open. */
+  status?: string;
+  /** Laid over the preview, e.g. a button to open the Anzeigetafel. */
+  overlay?: JSX.Element;
+}) {
+  return (
+    <Panel
+      title="Anzeigetafel"
+      gap={14}
+      actions={
+        <Show when={props.status}>
+          <span style={{ color: color.muted, "font-size": "14px" }}>{props.status}</span>
+        </Show>
+      }
+    >
+      <BoardPreview
+        state={props.regie.game.state()}
+        now={props.regie.now()}
+        overlay={props.overlay}
+      />
+      <LookFields regie={props.regie} />
+    </Panel>
+  );
+}
+
+/**
+ * The board next to how it looks, for the settings. It shows the current match, or a match from
+ * the demo while there is no plan.
+ */
+export function BoardSettings(props: { regie: Regie }) {
+  const game = () => props.regie.game;
+  const hasMatch = () => props.regie.project.plan.length > 0;
+  return (
+    <Columns template="minmax(0, 3fr) minmax(0, 2fr)" gap={20}>
+      <BoardPreview
+        state={
+          hasMatch() ? game().state() : demoState(game().state().look, game().clock().durationMs)
+        }
+        now={props.regie.now()}
+      />
+      <Stack gap={14}>
+        <LookFields regie={props.regie} />
+      </Stack>
+    </Columns>
+  );
+}
+
+/** The board as the projector shows it, scaled down to the width it is given. */
+function BoardPreview(props: { state: GameState; now: number; overlay?: JSX.Element }) {
+  return (
+    <div
+      style={{
+        position: "relative",
+        "aspect-ratio": "16 / 9",
+        border: `1px solid ${color.line}`,
+        "border-radius": radius.small,
+        overflow: "hidden",
+      }}
+    >
+      <Board state={props.state} now={props.now} />
+      <Show when={props.overlay}>
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            display: "grid",
+            "place-items": "center",
+            background: "rgb(15 18 23 / 0.7)",
+          }}
+        >
+          {props.overlay}
+        </div>
+      </Show>
+    </div>
+  );
+}
+
+/** How the board looks: its layout, its colors and the size of the teams and the clock. */
+function LookFields(props: { regie: Regie }) {
+  const look = () => props.regie.game.state().look;
+  const setLook = props.regie.settings.setLook;
+  return (
+    <>
+      <Field label="Aufbau" as="div">
+        <Segmented
+          options={LAYOUT_OPTIONS}
+          value={look().layout}
+          onChange={(layout) => setLook({ layout })}
+        />
+      </Field>
+      <Field label="Farben" as="div">
+        <Segmented options={THEMES} value={look().theme} onChange={(theme) => setLook({ theme })} />
+      </Field>
+      <Field label="Größe Teams und Tore">
+        <Slider
+          min="0.6"
+          max="1.4"
+          step="0.05"
+          value={look().teamScale}
+          onInput={(e) => setLook({ teamScale: e.currentTarget.valueAsNumber })}
+        />
+      </Field>
+      <Field label="Größe Uhr">
+        <Slider
+          min="0.6"
+          max="1.4"
+          step="0.05"
+          value={look().clockScale}
+          onInput={(e) => setLook({ clockScale: e.currentTarget.valueAsNumber })}
+        />
+      </Field>
+    </>
+  );
+}

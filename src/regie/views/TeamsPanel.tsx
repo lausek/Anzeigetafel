@@ -1,4 +1,4 @@
-import { createSignal, For, onCleanup, Show, type Store, type StoreSetter } from "solid-js";
+import { For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import {
   Button,
@@ -12,37 +12,23 @@ import {
   TextButton,
   TextInput,
   type Frame,
-} from "../ui";
-import { bestFupaCrest } from "./crests";
+} from "../../ui";
+import type { Regie } from "../createRegie";
 import { editCrest } from "./CrestSearch";
 import { confirmDialog } from "./Dialog";
-import { isTeamCode, type Project } from "./project";
-import type { TeamLooks } from "./teamLooks";
-import { canNameTeam, type TeamEntry } from "./tournament";
-
-/** Names for new groups, in the order they are added. */
-const GROUP_NAMES = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
 
 /** The teams of the tournament, their groups and their crests. The game plan is made from them. */
 export function TeamsPanel(props: {
-  project: Store<Project>;
-  setProject: StoreSetter<Project>;
-  looks: TeamLooks;
+  regie: Regie;
   /** Lays out the actions and the list. A `Panel` by default. */
   frame?: Frame;
 }) {
   const Frame = props.frame ?? Panel;
+  const project = () => props.regie.project;
+  const teams = () => props.regie.teams;
+  const looks = () => props.regie.looks;
   /** Groups are opt-in: without any defined, nothing about them shows up. */
-  const hasGroups = () => props.project.groups.length > 0;
-  /** The next free letter for a new group, or undefined once all are taken. */
-  const nextGroup = () => GROUP_NAMES.find((name) => !props.project.groups.includes(name));
-  const isTaken = (name: string) => props.project.teams.some((team) => team.name === name);
-
-  const setCrest = (team: string, crest: string | null) =>
-    props.setProject((s) => {
-      if (crest) s.crests[team] = crest;
-      else delete s.crests[team];
-    });
+  const hasGroups = () => project().groups.length > 0;
 
   /** The columns of the team list, shared by its header and its rows so they line up. */
   const row = (): JSX.CSSProperties => ({
@@ -64,157 +50,29 @@ export function TeamsPanel(props: {
     gap: "10px",
   });
 
-  /** The group with the fewest teams, for a new team, so the groups fill up evenly. */
-  const emptiestGroup = (teams: readonly TeamEntry[], groups: readonly string[]) =>
-    groups.reduce<string | undefined>((emptiest, group) => {
-      const size = (name: string | undefined) => teams.filter((team) => team.group === name).length;
-      return emptiest === undefined || size(group) < size(emptiest) ? group : emptiest;
-    }, undefined);
-
-  /** Adds the teams, one per line. Names that are taken or unusable are skipped. */
-  const addTeams = (text: string) =>
-    props.setProject((s) => {
-      for (const line of text.split(/\r?\n/)) {
-        const name = line.trim();
-        if (!canNameTeam(name) || s.teams.some((team) => team.name === name)) continue;
-        const group = emptiestGroup(s.teams, s.groups);
-        s.teams.push(group ? { name, group } : { name });
-      }
-    });
-
-  /** Renames a team, in the plan and its crest too. Returns false if the name can't be used. */
-  const rename = (team: TeamEntry, text: string): boolean => {
-    const name = text.trim();
-    if (name === team.name) return true;
-    if (!canNameTeam(name) || isTaken(name)) return false;
-    const previous = team.name;
-    props.setProject((s) => {
-      const entry = s.teams.find((t) => t.name === previous);
-      if (entry) entry.name = name;
-      for (const match of s.plan) {
-        if (match.home.trim() === previous) match.home = name;
-        if (match.away.trim() === previous) match.away = name;
-      }
-      const crest = s.crests[previous];
-      if (crest) {
-        s.crests[name] = crest;
-        delete s.crests[previous];
-      }
-    });
-    return true;
-  };
-
-  const remove = (name: string) =>
-    props.setProject((s) => {
-      const index = s.teams.findIndex((team) => team.name === name);
-      if (index !== -1) s.teams.splice(index, 1);
-    });
-
-  /** Sets the code typed in by hand, or clears it. Returns false if it can't be a code or another team has it. */
-  const setCode = (name: string, text: string): boolean => {
-    const code = text.trim().toLocaleUpperCase("de");
-    if (code && !isTeamCode(code)) return false;
-    if (code && props.project.teams.some((t) => t.name !== name && t.code === code)) return false;
-    props.setProject((s) => {
-      const team = s.teams.find((t) => t.name === name);
-      if (!team) return;
-      if (code) team.code = code;
-      else delete team.code;
-    });
-    return true;
-  };
-
-  /** Sets the color picked by hand, or clears it so the crest's is used again. */
-  const setColor = (name: string, value: string | null) =>
-    props.setProject((s) => {
-      const team = s.teams.find((t) => t.name === name);
-      if (!team) return;
-      if (value) team.color = value;
-      else delete team.color;
-    });
-
-  const setGroup = (name: string, group: string) =>
-    props.setProject((s) => {
-      const team = s.teams.find((t) => t.name === name);
-      if (!team) return;
-      if (group) team.group = group;
-      else delete team.group;
-    });
-
-  const addGroup = () => {
-    const name = nextGroup();
-    if (!name) return;
-    const first = !hasGroups();
-    props.setProject((s) => {
-      s.groups.push(name);
-      // With the first group, all teams start in it, rather than in no group at all.
-      if (first) for (const team of s.teams) team.group = name;
-    });
-  };
-
   const removeGroup = async (name: string) => {
-    const teams = props.project.teams.filter((team) => team.group === name).length;
-    const matches = props.project.plan.filter((match) => match.group === name).length;
+    const usage = teams().groupUsage(name);
     if (
-      teams + matches > 0 &&
+      usage.teams + usage.matches > 0 &&
       !(await confirmDialog({
         title: `Gruppe ${name} entfernen?`,
-        message: `${count(teams, "Team", "Teams")} und ${count(matches, "Spiel", "Spiele")} verlieren ihre Gruppe.`,
+        message: `${count(usage.teams, "Team", "Teams")} und ${count(usage.matches, "Spiel", "Spiele")} verlieren ihre Gruppe.`,
         confirmLabel: "Entfernen",
         danger: true,
       }))
     ) {
       return;
     }
-    props.setProject((s) => {
-      s.groups.splice(s.groups.indexOf(name), 1);
-      for (const team of s.teams) if (team.group === name) delete team.group;
-      for (const match of s.plan) if (match.group === name) delete match.group;
-    });
-  };
-
-  /** How far filling in the missing crests got, while it runs. */
-  const [filling, setFilling] = createSignal<{ done: number; total: number } | null>(null);
-  /** Whether the last fill reached FuPa for none of the teams. */
-  const [unreachable, setUnreachable] = createSignal(false);
-  const abort = new AbortController();
-  onCleanup(() => abort.abort());
-
-  /**
-   * Takes FuPa's best match for every team without a crest. Teams that have one keep it, so an
-   * uploaded crest or one picked by hand is never replaced.
-   */
-  const fillMissing = async () => {
-    const missing = props.project.teams
-      .map((team) => team.name)
-      .filter((team) => !props.project.crests[team]);
-    setUnreachable(false);
-    let failed = 0;
-    // One after another, so FuPa is not flooded with requests.
-    for (const [index, team] of missing.entries()) {
-      setFilling({ done: index, total: missing.length });
-      try {
-        const crest = await bestFupaCrest(team, abort.signal);
-        if (abort.signal.aborted) return;
-        // The user may have picked or uploaded a crest, or renamed the team, in the meantime.
-        if (crest && isTaken(team) && !props.project.crests[team]) setCrest(team, crest);
-      } catch (error) {
-        if (abort.signal.aborted) return;
-        failed++;
-        console.error(`Das Wappen von ${team} ließ sich nicht von FuPa laden.`, error);
-      }
-    }
-    setUnreachable(missing.length > 0 && failed === missing.length);
-    setFilling(null);
+    teams().removeGroup(name);
   };
 
   const fillLabel = () => {
-    const progress = filling();
+    const progress = teams().crestFill();
     if (progress) return `Suche ${progress.done + 1} von ${progress.total} …`;
     return (
       <>
         Wappen aktualisieren
-        <Show when={unreachable()}>
+        <Show when={teams().crestFillUnreachable()}>
           <span style={{ color: color.ending, "margin-left": "6px" }}>✗</span>
         </Show>
       </>
@@ -222,9 +80,8 @@ export function TeamsPanel(props: {
   };
 
   const chooseCrest = async (team: string) => {
-    const choice = await editCrest(team, !!props.project.crests[team]);
-    // The team may have been renamed or removed while the dialog was open.
-    if (choice && isTaken(team)) setCrest(team, choice.crest);
+    const choice = await editCrest(team, !!project().crests[team]);
+    if (choice) teams().setCrest(team, choice.crest);
   };
 
   return (
@@ -235,14 +92,14 @@ export function TeamsPanel(props: {
           <Show
             when={hasGroups()}
             fallback={
-              <Button variant="ghost" onClick={addGroup}>
+              <Button variant="ghost" onClick={() => teams().addGroup()}>
                 Gruppen anlegen
               </Button>
             }
           >
             <Row gap={6}>
               <Muted>Gruppen:</Muted>
-              <For each={props.project.groups}>
+              <For each={project().groups}>
                 {(name) => <GroupChip name={name} onRemove={() => removeGroup(name)} />}
               </For>
               <Button
@@ -250,8 +107,8 @@ export function TeamsPanel(props: {
                 size="small"
                 aria-label="Gruppe hinzufügen"
                 title="Gruppe hinzufügen"
-                disabled={!nextGroup()}
-                onClick={addGroup}
+                disabled={!teams().nextGroup()}
+                onClick={() => teams().addGroup()}
               >
                 +
               </Button>
@@ -260,12 +117,14 @@ export function TeamsPanel(props: {
           <Button
             variant="ghost"
             disabled={
-              filling() !== null ||
-              props.project.teams.every((team) => props.project.crests[team.name])
+              teams().crestFill() !== null ||
+              project().teams.every((team) => project().crests[team.name])
             }
-            onClick={fillMissing}
+            onClick={() => teams().fillMissingCrests()}
             title={
-              filling() === null && unreachable() ? "FuPa ist gerade nicht erreichbar" : undefined
+              teams().crestFill() === null && teams().crestFillUnreachable()
+                ? "FuPa ist gerade nicht erreichbar"
+                : undefined
             }
           >
             {fillLabel()}
@@ -274,7 +133,7 @@ export function TeamsPanel(props: {
       }
     >
       <Show
-        when={props.project.teams.length > 0}
+        when={project().teams.length > 0}
         fallback={
           <Muted>
             Noch keine Teams. Füge sie unten hinzu, auch mehrere auf einmal, ein Team pro Zeile.
@@ -312,12 +171,12 @@ export function TeamsPanel(props: {
             "list-style": "none",
           }}
         >
-          <For each={props.project.teams}>
+          <For each={project().teams}>
             {(team) => (
               <li style={row()}>
                 <CrestButton
                   team={team.name}
-                  url={props.project.crests[team.name]}
+                  url={project().crests[team.name]}
                   onClick={() => chooseCrest(team.name)}
                 />
                 <TextInput
@@ -327,7 +186,7 @@ export function TeamsPanel(props: {
                   onChange={(e) => {
                     const input = e.currentTarget;
                     // A name that is empty or taken keeps the previous one.
-                    if (!rename(team, input.value)) input.value = team.name;
+                    if (!teams().rename(team.name, input.value)) input.value = team.name;
                   }}
                 />
                 <TextInput
@@ -336,35 +195,35 @@ export function TeamsPanel(props: {
                   title="Für den Aufbau „Kürzel“. Leer lassen, um es aus dem Namen zu bilden."
                   maxlength={4}
                   value={team.code ?? ""}
-                  placeholder={props.looks.code(team.name)}
+                  placeholder={looks().code(team.name)}
                   onChange={(e) => {
                     const input = e.currentTarget;
                     // A code that can't be one keeps the previous one.
-                    if (!setCode(team.name, input.value)) input.value = team.code ?? "";
+                    if (!teams().setCode(team.name, input.value)) input.value = team.code ?? "";
                   }}
                   style={{ "text-transform": "uppercase" }}
                 />
                 <ClubColor
                   team={team.name}
                   picked={team.color}
-                  fromCrest={props.looks.crestColor(team.name)}
-                  onChange={(value) => setColor(team.name, value)}
+                  fromCrest={looks().crestColor(team.name)}
+                  onChange={(value) => teams().setColor(team.name, value)}
                 />
                 <Show when={hasGroups()}>
                   <Select
                     aria-label={`${team.name}, Gruppe`}
                     value={team.group ?? ""}
-                    onChange={(e) => setGroup(team.name, e.currentTarget.value)}
+                    onChange={(e) => teams().setGroup(team.name, e.currentTarget.value)}
                   >
                     <option value="">–</option>
-                    <For each={props.project.groups}>
+                    <For each={project().groups}>
                       {(name) => <option value={name}>{name}</option>}
                     </For>
                   </Select>
                 </Show>
                 <RemoveButton
                   label={`${team.name} entfernen`}
-                  onClick={() => remove(team.name)}
+                  onClick={() => teams().remove(team.name)}
                   style={{ "justify-self": "end" }}
                 />
               </li>
@@ -372,7 +231,7 @@ export function TeamsPanel(props: {
           </For>
         </ol>
       </Show>
-      <AddTeams onAdd={addTeams} />
+      <AddTeams onAdd={(text) => teams().add(text)} />
     </Frame>
   );
 }
