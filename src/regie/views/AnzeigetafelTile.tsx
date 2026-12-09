@@ -6,10 +6,11 @@ import { demoState } from "../../domain/demo";
 import type { Regie } from "../createRegie";
 import { color, Columns, Field, Panel, radius, Segmented, Slider, Stack } from "../../ui";
 import { LAYOUT_OPTIONS, THEMES } from "./labels";
+import { DisplayModeSwitch, PauseFields } from "./PrototypeDisplayFields";
 
 /**
- * The Anzeigetafel as one tile on the Live page: a preview of the running match and how the
- * board looks.
+ * The Anzeigetafel as one tile on the Live page: a preview of the board, what it shows (the
+ * match, the pause or the winners) and the settings of that, and its colors for all of them.
  */
 export function AnzeigetafelTile(props: {
   regie: Regie;
@@ -33,7 +34,14 @@ export function AnzeigetafelTile(props: {
         now={props.regie.now()}
         overlay={props.overlay}
       />
-      <LookFields regie={props.regie} />
+      <DisplayModeSwitch display={props.regie.display} game={props.regie.game} />
+      <Show when={props.regie.display.mode() === "match"}>
+        <LayoutFields regie={props.regie} />
+      </Show>
+      <Show when={props.regie.display.mode() === "pause"}>
+        <PauseFields display={props.regie.display} now={props.regie.now()} />
+      </Show>
+      <ThemeField regie={props.regie} />
     </Panel>
   );
 }
@@ -54,7 +62,8 @@ export function BoardSettings(props: { regie: Regie }) {
         now={props.regie.now()}
       />
       <Stack gap={14}>
-        <LookFields regie={props.regie} />
+        <LayoutFields regie={props.regie} />
+        <ThemeField regie={props.regie} />
       </Stack>
     </Columns>
   );
@@ -90,8 +99,8 @@ function BoardPreview(props: { state: GameState; now: number; overlay?: JSX.Elem
   );
 }
 
-/** How the board looks: its layout, its colors and the size of the teams and the clock. */
-function LookFields(props: { regie: Regie }) {
+/** How the board lays out the match: its layout and the size of the teams and the clock. */
+function LayoutFields(props: { regie: Regie }) {
   const look = () => props.regie.game.state().look;
   const setLook = props.regie.settings.setLook;
   return (
@@ -102,9 +111,6 @@ function LookFields(props: { regie: Regie }) {
           value={look().layout}
           onChange={(layout) => setLook({ layout })}
         />
-      </Field>
-      <Field label="Farben" as="div">
-        <Segmented options={THEMES} value={look().theme} onChange={(theme) => setLook({ theme })} />
       </Field>
       <Field label="Größe Teams und Tore">
         <Slider
@@ -125,5 +131,19 @@ function LookFields(props: { regie: Regie }) {
         />
       </Field>
     </>
+  );
+}
+
+/** The board's colors, for everything it shows. */
+function ThemeField(props: { regie: Regie }) {
+  const look = () => props.regie.game.state().look;
+  return (
+    <Field label="Farben" as="div">
+      <Segmented
+        options={THEMES}
+        value={look().theme}
+        onChange={(theme) => props.regie.settings.setLook({ theme })}
+      />
+    </Field>
   );
 }
