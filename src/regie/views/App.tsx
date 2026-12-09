@@ -10,6 +10,7 @@ import { AppTitle, Copyright, NavTab } from "./AppChrome";
 import { alertLoadFailed, confirmDialog, confirmReplace } from "./Dialog";
 import { LiveMatch } from "./LiveMatch";
 import { PlanTile } from "./PlanTile";
+import { PrototypeDisplayPanel, PrototypeSwitcher } from "./PrototypeDisplayPanel";
 import { SettingsView } from "./SettingsView";
 import { StartView } from "./StartView";
 
@@ -147,6 +148,7 @@ export function App(props: { saved: Session | null }) {
             />
           </Stack>
           <Stack style={{ "min-height": 0, "overflow-y": "auto" }}>
+            <PrototypeDisplayPanel display={regie.display} game={game} now={regie.now()} />
             <AnzeigetafelTile
               regie={regie}
               status={regie.anzeigetafel.connected() ? "Verbunden" : "Nicht geöffnet"}
@@ -158,6 +160,7 @@ export function App(props: { saved: Session | null }) {
             />
           </Stack>
         </Columns>
+        <PrototypeSwitcher display={regie.display} />
       </Show>
     </Page>
   );

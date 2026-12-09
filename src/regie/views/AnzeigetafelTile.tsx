@@ -29,7 +29,7 @@ export function AnzeigetafelTile(props: {
       }
     >
       <BoardPreview
-        state={props.regie.game.state()}
+        state={props.regie.boardState()}
         now={props.regie.now()}
         overlay={props.overlay}
       />

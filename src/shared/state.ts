@@ -10,6 +10,79 @@ export interface GameState {
   /** The match after the current one, shown small on the Anzeigetafel. */
   next: Match | null;
   look: Look;
+  /** PROTOTYPE: what the board shows. Without one, the match. */
+  display?: Display;
+}
+
+// ---------------------------------------------------------------------------------------------
+// PROTOTYPE display modes (branch prototype/display-modes). Throwaway, see PrototypeDisplay.
+// ---------------------------------------------------------------------------------------------
+
+/** Which of the prototype's pause designs the board draws. */
+export type PrototypeVariant = "A" | "B" | "C";
+
+export type Display =
+  | { mode: "match" }
+  | {
+      mode: "pause";
+      variant: PrototypeVariant;
+      slides: Slide[];
+      /** The next match, for the designs that keep it in view while the rest rotates. */
+      upNext: UpNextSlide;
+      /** The matches after the next one. */
+      after: UpcomingMatch[];
+      /** The slide shown at `since`; from then on the board moves on every `intervalMs`. */
+      startIndex: number;
+      since: number;
+      intervalMs: number;
+    }
+  | { mode: "winners"; podium: (BoardTeam | null)[] };
+
+/** A team as the pause screens show it: without goals. */
+export type BoardTeam = Omit<Team, "goals">;
+
+export interface UpcomingMatch {
+  home: BoardTeam;
+  away: BoardTeam;
+  /** "Finale", "Gruppe A" or null. */
+  label: string | null;
+  /** Planned kickoff as `HH:MM`, or null without a start time. */
+  kickoff: string | null;
+}
+
+export interface UpNextSlide {
+  kind: "upNext";
+  match: UpcomingMatch | null;
+  /** The match that was just played, small. */
+  last: { home: BoardTeam; away: BoardTeam; score: Score } | null;
+}
+
+export type Slide =
+  | UpNextSlide
+  | { kind: "upcoming"; matches: UpcomingMatch[] }
+  | { kind: "table"; group: string | null; rows: TableRow[] };
+
+export interface TableRow {
+  rank: number;
+  team: BoardTeam;
+  played: number;
+  goals: string;
+  diff: number;
+  points: number;
+  trend: number;
+  /** Plays in the next match. */
+  next: boolean;
+}
+
+/** The slide the board shows now. */
+export function slideIndex(display: Extract<Display, { mode: "pause" }>, now: number): number {
+  const steps = Math.max(0, Math.floor((now - display.since) / display.intervalMs));
+  return (display.startIndex + steps) % Math.max(1, display.slides.length);
+}
+
+/** How far the current slide is, from 0 to 1. */
+export function slideProgress(display: Extract<Display, { mode: "pause" }>, now: number): number {
+  return (Math.max(0, now - display.since) % display.intervalMs) / display.intervalMs;
 }
 
 export interface Team {
