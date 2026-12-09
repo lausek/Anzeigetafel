@@ -11,7 +11,8 @@ import {
   type ResolvedTeam,
 } from "../../domain/references";
 import type { Schedule } from "../../domain/schedule";
-import { Button, color, Muted, Panel, Tabs, TextButton } from "../../ui";
+import { matchCode } from "../../domain/teamCodes";
+import { Button, color, Muted, narrow, Panel, Tabs, TextButton } from "../../ui";
 import { PHASE_LABEL } from "./labels";
 import { StandingsTables } from "./StandingsTables";
 import { CELL, COLUMN, TABLE, Th } from "./table";
@@ -33,6 +34,8 @@ export function PlanTile(props: {
   /** The teams of each match, with their references resolved. */
   teams: ResolvedMatch[];
   crests: Crests;
+  /** A team's code, which stands in for its name where the window is narrow. */
+  code: (name: string) => string;
   current: number;
   phase: Phase;
   onSelect: (index: number) => void;
@@ -62,11 +65,17 @@ export function PlanTile(props: {
         when={props.plan.length > 0}
         fallback={<Muted>Noch keine Spiele. Lege sie unter „Einstellungen“ an.</Muted>}
       >
-        <div style={{ "min-height": 0, "overflow-y": "auto", margin: "0 -16px -16px" }}>
+        {/* Both ways: on a phone the table is wider than the tile. */}
+        <div style={{ "min-height": 0, overflow: "auto", margin: "0 -16px -16px" }}>
           <Show
             when={view() === "plan"}
             fallback={
-              <StandingsTables plan={props.plan} groups={props.groups} crests={props.crests} />
+              <StandingsTables
+                plan={props.plan}
+                groups={props.groups}
+                crests={props.crests}
+                code={props.code}
+              />
             }
           >
             <PlanTable
@@ -75,6 +84,7 @@ export function PlanTile(props: {
               starts={props.starts}
               teams={props.teams}
               crests={props.crests}
+              code={props.code}
               current={props.current}
               phase={props.phase}
               onSelect={props.onSelect}
@@ -93,6 +103,7 @@ function PlanTable(props: {
   starts: Schedule | null;
   teams: ResolvedMatch[];
   crests: Crests;
+  code: (name: string) => string;
   current: number;
   phase: Phase;
   onSelect: (index: number) => void;
@@ -116,15 +127,22 @@ function PlanTable(props: {
     if (!match.group) return "";
     return hasNames() ? `Gruppe ${match.group}` : match.group;
   };
+  /**
+   * The round in short, for a phone: the group's name, or the match's code, like "H1" for
+   * "Halbfinale 1", which its winner's code "SH1" builds on.
+   */
+  const shortRound = (match: PlannedMatch) => (match.name ? matchCode(match.name) : match.group);
   const team = (resolved: ResolvedTeam | undefined, side: Side) => (
     <Show when={resolved}>
       {(resolved) => (
         <TeamName
           name={shownName(resolved())}
+          short={narrow() ? props.code(shownName(resolved())) : undefined}
           crest={resolved().team ? crestOf(props.crests, resolved().team!) : null}
           pending={resolved().isRef && !resolved().team ? pendingHint(resolved()) : null}
           tied={resolved().tied.length > 0}
-          crestFirst={side === "away"}
+          // On a phone both crests come first, so each code reads right after its crest.
+          crestFirst={side === "away" || narrow()}
         />
       )}
     </Show>
@@ -189,7 +207,12 @@ function PlanTable(props: {
                     {(starts) => <td style={td(COLUMN.time)}>{starts().matches[index()]}</td>}
                   </Show>
                   <Show when={hasRound()}>
-                    <td style={td()}>{round(match())}</td>
+                    <td
+                      title={narrow() ? round(match()) : undefined}
+                      style={td(narrow() ? { "white-space": "nowrap" } : undefined)}
+                    >
+                      {narrow() ? shortRound(match()) : round(match())}
+                    </td>
                   </Show>
                   <td style={td({ "text-align": "right" })}>
                     {team(props.teams[index()]?.home, "home")}
@@ -248,13 +271,16 @@ function PlanTable(props: {
 }
 
 /**
- * A team in the game plan, with its crest beside the name, facing the "vs.". The crest is as high
+ * A team in the game plan, with its crest beside the name, facing the "vs.", or before it on a
+ * phone, where it never wraps below. The crest is as high
  * as the text, so it never makes the row higher. A reference that is not decided yet, like
  * "Sieger Halbfinale 1", is set apart as a placeholder, in yellow for a place that teams share,
  * as only the operator can decide it.
  */
 function TeamName(props: {
   name: string;
+  /** Shown in place of the name, e.g. the team's code on a phone. The name is then told on hover. */
+  short?: string;
   crest: string | null;
   /** Why the reference is not decided yet, or null for a known team. */
   pending: string | null;
@@ -281,15 +307,20 @@ function TeamName(props: {
   );
   return (
     <span
-      title={props.pending ?? undefined}
-      style={
-        props.pending
-          ? { color: props.tied ? color.pause : color.muted, "font-style": "italic" }
-          : undefined
+      title={
+        [props.short !== undefined && props.name, props.pending].filter(Boolean).join(": ") ||
+        undefined
       }
+      style={{
+        ...(props.short !== undefined && { "white-space": "nowrap" }),
+        ...(props.pending && {
+          color: props.tied ? color.pause : color.muted,
+          "font-style": "italic",
+        }),
+      }}
     >
       <Show when={props.crestFirst}>{crest()}</Show>
-      {props.name}
+      {props.short ?? props.name}
       <Show when={!props.crestFirst}>{crest()}</Show>
     </span>
   );

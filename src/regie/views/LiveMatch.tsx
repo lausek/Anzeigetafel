@@ -2,7 +2,7 @@ import { Show } from "solid-js";
 import { formatClock, isEndingSoon, remainingMs } from "../../shared/state";
 import type { Side } from "../../domain/match";
 import type { Game } from "../game";
-import { Button, color, Columns, Panel, Row, Stack, TextInput } from "../../ui";
+import { Button, color, Columns, narrow, Panel, Row, Stack, TextInput, touch } from "../../ui";
 import { confirmDialog, overtimeDialog } from "./Dialog";
 import { PHASE_LABEL } from "./labels";
 
@@ -24,15 +24,22 @@ export function LiveMatch(props: { game: Game; now: number }) {
   const timeColor = () =>
     clock().phase === "paused" ? color.pause : ending() ? color.ending : undefined;
   return (
-    <Panel style={{ padding: "20px" }}>
-      <Columns
-        template="minmax(0, 1fr) auto minmax(0, 1fr)"
-        gap={24}
-        style={{ "align-items": "center" }}
+    <Panel style={{ padding: narrow() ? "16px" : "20px" }}>
+      {/* Where the window is narrow, the clock goes on top and the teams side by side below it. */}
+      <div
+        style={{
+          display: "grid",
+          "grid-template-columns": "minmax(0, 1fr) auto minmax(0, 1fr)",
+          "grid-template-areas": narrow()
+            ? `"clock clock clock" "home . away"`
+            : `"home clock away"`,
+          gap: narrow() ? "20px 12px" : "24px",
+          "align-items": "center",
+        }}
       >
         <TeamControl game={props.game} side="home" label="Heim" />
 
-        <Stack gap={10} style={{ "align-items": "center" }}>
+        <Stack gap={10} style={{ "grid-area": "clock", "align-items": "center" }}>
           <div style={{ "font-size": "15px", "font-weight": 600, color: phaseColor() }}>
             <Show when={props.game.state().title}>
               {(title) => <span style={{ color: color.fg }}>{title()} · </span>}
@@ -40,7 +47,7 @@ export function LiveMatch(props: { game: Game; now: number }) {
             <Show when={clock().overtime && clock().phase !== "over"}>Verlängerung · </Show>
             {PHASE_LABEL[clock().phase]}
           </div>
-          <div style={{ ...BIG_NUMBER, "font-size": "clamp(56px, 6vw, 96px)", color: timeColor() }}>
+          <div style={{ ...BIG_NUMBER, "font-size": "clamp(64px, 6vw, 96px)", color: timeColor() }}>
             {formatClock(remainingMs(clock(), props.now))}
           </div>
           <Show
@@ -59,9 +66,12 @@ export function LiveMatch(props: { game: Game; now: number }) {
                       ? "Weiter"
                       : "Anpfiff"}
                 </Button>
-                <div style={{ "font-size": "13px", color: color.muted }}>
-                  Leertaste: Anpfiff / Pause
-                </div>
+                {/* A phone or a tablet usually has no space bar. */}
+                <Show when={!touch()}>
+                  <div style={{ "font-size": "13px", color: color.muted }}>
+                    Leertaste: Anpfiff / Pause
+                  </div>
+                </Show>
               </>
             }
           >
@@ -151,7 +161,7 @@ export function LiveMatch(props: { game: Game; now: number }) {
         </Stack>
 
         <TeamControl game={props.game} side="away" label="Gast" />
-      </Columns>
+      </div>
       <Show when={props.game.state().penalties}>
         {(penalties) => <Shootout game={props.game} penalties={penalties()} />}
       </Show>
@@ -187,7 +197,8 @@ function Shootout(props: { game: Game; penalties: { home: number; away: number }
   return (
     <Columns
       template="minmax(0, 1fr) auto minmax(0, 1fr)"
-      gap={24}
+      gap={narrow() ? 12 : 24}
+      keep
       style={{
         "align-items": "center",
         "margin-top": "16px",
@@ -218,13 +229,17 @@ const BIG_NUMBER = {
 function TeamControl(props: { game: Game; side: Side; label: string }) {
   const team = () => props.game.state()[props.side];
   return (
-    <Stack gap={10}>
+    <Stack gap={10} style={{ "grid-area": props.side }}>
       <TextInput
         bare
         aria-label={props.label}
         value={team().name}
         onInput={(e) => props.game.rename(props.side, e.currentTarget.value)}
-        style={{ "font-size": "20px", "font-weight": 700, "text-align": "center" }}
+        style={{
+          "font-size": narrow() ? "16px" : "20px",
+          "font-weight": 700,
+          "text-align": "center",
+        }}
       />
       <div
         style={{ ...BIG_NUMBER, "font-size": "clamp(56px, 6vw, 104px)", "text-align": "center" }}
@@ -236,10 +251,11 @@ function TeamControl(props: { game: Game; side: Side; label: string }) {
           variant="ghost"
           style={{ color: color.muted }}
           title={`Ein Tor von ${props.label} abziehen`}
+          aria-label={`Ein Tor von ${props.label} abziehen`}
           disabled={team().goals === 0}
           onClick={() => props.game.goal(props.side, -1)}
         >
-          − Korrektur
+          {narrow() ? "−" : "− Korrektur"}
         </Button>
         <Button
           variant="goal"

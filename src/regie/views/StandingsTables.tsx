@@ -3,15 +3,26 @@ import type { JSX } from "@solidjs/web";
 import { crestOf, type Crests } from "../../domain/crests";
 import type { PlannedMatch } from "../../domain/match";
 import { computeTables, goalDifference, type Standing } from "../../domain/standings";
-import { color, Muted } from "../../ui";
+import { color, Muted, narrow } from "../../ui";
 import { CELL, COLUMN, STAT, TABLE, Th } from "./table";
 
 /**
  * The standings, one table per group. The match on the board counts with its current score,
- * so the table moves with every goal.
+ * so the table moves with every goal. On a phone it fits the screen: the teams show their codes,
+ * wins, draws and losses share a column as "S/U/N" and the columns move closer together.
  */
-export function StandingsTables(props: { plan: PlannedMatch[]; groups: string[]; crests: Crests }) {
+export function StandingsTables(props: {
+  plan: PlannedMatch[];
+  groups: string[];
+  crests: Crests;
+  /** A team's code, which stands in for its name on a phone. */
+  code: (name: string) => string;
+}) {
   const tables = createMemo(() => computeTables(props.plan, props.groups));
+  const stats = () => (narrow() ? NARROW_STAT_COLUMNS : STAT_COLUMNS);
+  /** Less room beside the text on a phone. */
+  const tight = (): JSX.CSSProperties =>
+    narrow() ? { "padding-left": "6px", "padding-right": "6px" } : {};
   return (
     <Show
       when={tables().some((table) => table.standings.length > 0)}
@@ -26,13 +37,15 @@ export function StandingsTables(props: { plan: PlannedMatch[]; groups: string[];
           <table style={{ ...TABLE, "table-layout": "fixed" }}>
             {/* Columns of fixed width, so the tables of all groups line up. */}
             <colgroup>
-              <col style={{ width: COLUMN.number.width }} />
+              <col style={{ width: narrow() ? "2em" : COLUMN.number.width }} />
               <col style={{ width: COLUMN.trend.width }} />
               <col />
-              <For each={STAT_COLUMNS}>{() => <col style={{ width: "3.5em" }} />}</For>
-              <col style={{ width: "5em" }} />
-              <col style={{ width: "3.5em" }} />
-              <col style={{ width: "4em" }} />
+              <For each={stats()}>
+                {(column) => <col style={{ width: (narrow() && column.narrowWidth) || "3.5em" }} />}
+              </For>
+              <col style={{ width: narrow() ? "3.5em" : "5em" }} />
+              <col style={{ width: narrow() ? "2.5em" : "3.5em" }} />
+              <col style={{ width: narrow() ? "2.5em" : "4em" }} />
             </colgroup>
             <Show when={table().group !== null}>
               <caption
@@ -48,10 +61,10 @@ export function StandingsTables(props: { plan: PlannedMatch[]; groups: string[];
             </Show>
             <thead>
               <tr>
-                <Th style={{ ...COLUMN.number, color: color.muted }}>#</Th>
+                <Th style={{ ...COLUMN.number, color: color.muted, ...tight() }}>#</Th>
                 <Th style={COLUMN.trend} />
-                <Th>Team</Th>
-                <For each={STAT_COLUMNS}>
+                <Th style={tight()}>Team</Th>
+                <For each={stats()}>
                   {(column) => (
                     <Th title={column.title} style={STAT}>
                       {column.label}
@@ -81,12 +94,15 @@ export function StandingsTables(props: { plan: PlannedMatch[]; groups: string[];
                   const difference = () => goalDifference(standing());
                   return (
                     <tr>
-                      <td style={td(COLUMN.number)}>{standing().rank}</td>
+                      <td style={td({ ...COLUMN.number, ...tight() })}>{standing().rank}</td>
                       <td style={td(COLUMN.trend)}>
                         <Trend places={standing().trend} />
                       </td>
-                      <td style={td()}>
-                        <div style={{ display: "flex", "align-items": "center", gap: "8px" }}>
+                      <td style={td(tight())}>
+                        <div
+                          title={narrow() ? standing().team : undefined}
+                          style={{ display: "flex", "align-items": "center", gap: "8px" }}
+                        >
                           <Show when={crestOf(props.crests, standing().team)}>
                             {(url) => (
                               <img
@@ -112,12 +128,12 @@ export function StandingsTables(props: { plan: PlannedMatch[]; groups: string[];
                               "white-space": "nowrap",
                             }}
                           >
-                            {standing().team}
+                            {narrow() ? props.code(standing().team) : standing().team}
                           </span>
                         </div>
                       </td>
-                      <For each={STAT_COLUMNS}>
-                        {(column) => <td style={td(STAT)}>{standing()[column.key]}</td>}
+                      <For each={stats()}>
+                        {(column) => <td style={td(STAT)}>{column.value(standing())}</td>}
                       </For>
                       <td style={td(STAT)}>
                         {standing().goalsFor} : {standing().goalsAgainst}
@@ -172,10 +188,36 @@ function Trend(props: { places: number }) {
   );
 }
 
-/** The counting columns of the standings, between the team and its goals. */
-const STAT_COLUMNS = [
-  { key: "played", label: "Sp.", title: "Spiele" },
-  { key: "won", label: "S", title: "Siege" },
-  { key: "drawn", label: "U", title: "Unentschieden" },
-  { key: "lost", label: "N", title: "Niederlagen" },
-] as const satisfies { key: keyof Standing; label: string; title: string }[];
+/** A counting column of the standings, between the team and its goals. */
+interface StatColumn {
+  label: string;
+  title: string;
+  value: (standing: Standing) => string | number;
+  /** Its width on a phone, for the columns shown there. */
+  narrowWidth?: string;
+}
+
+const PLAYED: StatColumn = {
+  label: "Sp.",
+  title: "Spiele",
+  value: (s) => s.played,
+  narrowWidth: "2.5em",
+};
+
+const STAT_COLUMNS: readonly StatColumn[] = [
+  PLAYED,
+  { label: "S", title: "Siege", value: (s) => s.won },
+  { label: "U", title: "Unentschieden", value: (s) => s.drawn },
+  { label: "N", title: "Niederlagen", value: (s) => s.lost },
+];
+
+/** On a phone, wins, draws and losses share a column. */
+const NARROW_STAT_COLUMNS: readonly StatColumn[] = [
+  PLAYED,
+  {
+    label: "S/U/N",
+    title: "Siege / Unentschieden / Niederlagen",
+    value: (s) => `${s.won}/${s.drawn}/${s.lost}`,
+    narrowWidth: "4.5em",
+  },
+];

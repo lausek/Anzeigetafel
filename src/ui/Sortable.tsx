@@ -62,7 +62,11 @@ export function createSortable(options: {
     const current = drag();
     const area = list && scrollParent(list);
     if (!current || !area) return;
-    const box = area.getBoundingClientRect();
+    // The document's box spans all of it, so where it scrolls its edges are the window's.
+    const box =
+      area === document.scrollingElement
+        ? { top: 0, bottom: window.innerHeight }
+        : area.getBoundingClientRect();
     const above = box.top + EDGE_PX - current.pointerY;
     const below = current.pointerY - (box.bottom - EDGE_PX);
     const by = above > 0 ? -above : below > 0 ? below : 0;
@@ -202,15 +206,15 @@ export function createSortable(options: {
   };
 }
 
-/** The nearest ancestor that scrolls vertically. */
-function scrollParent(element: HTMLElement): HTMLElement | null {
+/** The nearest ancestor that scrolls vertically, else the document, which scrolls the window. */
+function scrollParent(element: HTMLElement): Element | null {
   for (let node = element.parentElement; node; node = node.parentElement) {
     const overflow = getComputedStyle(node).overflowY;
     if ((overflow === "auto" || overflow === "scroll") && node.scrollHeight > node.clientHeight) {
       return node;
     }
   }
-  return null;
+  return document.scrollingElement;
 }
 
 export type Sortable = ReturnType<typeof createSortable>;

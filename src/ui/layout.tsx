@@ -1,6 +1,7 @@
-import { Show } from "solid-js";
+import { Show, useContext } from "solid-js";
 import { dynamic, type JSX } from "@solidjs/web";
 import { color, radius } from "./theme";
+import { NarrowLayout } from "./viewport";
 
 type Box = { style?: JSX.CSSProperties; children?: JSX.Element };
 
@@ -169,22 +170,34 @@ export function Warning(props: Box & { framed?: boolean }) {
   );
 }
 
-/** The whole page: a `header` row on top, the content filling the rest and a `footer` below. */
+/**
+ * The whole page: a `header` row on top, the content filling the rest and a `footer` below.
+ * It fits the window, so its tiles scroll on their own, but grows with its content in a
+ * `NarrowLayout`, so the page scrolls as a whole.
+ */
 export function Page(props: Box & { header?: JSX.Element; footer?: JSX.Element }) {
+  const narrow = useContext(NarrowLayout);
   return (
     <div
       style={{
-        height: "100%",
+        ...(narrow() ? { "min-height": "100%" } : { height: "100%" }),
         display: "grid",
-        "grid-template-rows": "auto minmax(0, 1fr) auto",
+        "grid-template-rows": narrow() ? "auto 1fr auto" : "auto minmax(0, 1fr) auto",
         gap: "16px",
-        padding: "16px",
+        padding: narrow() ? "12px" : "16px",
         background: color.bg,
         color: color.fg,
         ...props.style,
       }}
     >
-      <header style={{ display: "flex", "align-items": "center", gap: "20px" }}>
+      <header
+        style={{
+          display: "flex",
+          "flex-wrap": "wrap",
+          "align-items": "center",
+          gap: narrow() ? "8px 16px" : "20px",
+        }}
+      >
         {props.header}
       </header>
       {props.children}
@@ -195,13 +208,17 @@ export function Page(props: Box & { header?: JSX.Element; footer?: JSX.Element }
   );
 }
 
-/** Columns side by side, sized by `template`, as in CSS `grid-template-columns`. */
-export function Columns(props: Box & { template: string; gap?: Length }) {
+/**
+ * Columns side by side, sized by `template`, as in CSS `grid-template-columns`. In a
+ * `NarrowLayout` they go below each other, unless they `keep` side by side.
+ */
+export function Columns(props: Box & { template: string; gap?: Length; keep?: boolean }) {
+  const narrow = useContext(NarrowLayout);
   return (
     <div
       style={{
         display: "grid",
-        "grid-template-columns": props.template,
+        "grid-template-columns": narrow() && !props.keep ? "minmax(0, 1fr)" : props.template,
         gap: length(props.gap ?? 16),
         ...props.style,
       }}

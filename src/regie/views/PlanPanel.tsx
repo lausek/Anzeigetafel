@@ -128,7 +128,8 @@ export function PlanPanel(props: {
       starts() && "3.5em",
       hasNames() && NAME_WIDTH,
       hasGroups() && GROUP_WIDTH,
-      "minmax(0, 1fr) auto minmax(0, 1fr) auto",
+      // Never narrower than a name needs, on a phone the plan scrolls sideways instead.
+      "minmax(120px, 1fr) auto minmax(120px, 1fr) auto",
     ]
       .filter(Boolean)
       .join(" ");
@@ -174,6 +175,9 @@ export function PlanPanel(props: {
             display: "flex",
             "flex-direction": "column",
             gap: "8px",
+            // Each line is a grid of its own. Where the window is too narrow for a match, the
+            // list takes the width of its widest line, so every line ends at the same place.
+            "min-width": "min-content",
             margin: 0,
             padding: 0,
             "list-style": "none",

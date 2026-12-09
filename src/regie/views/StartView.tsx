@@ -77,7 +77,7 @@ export function StartView(props: {
           Ein Projekt enthält den Spielplan und die Töne eines Turniers. Lege ein neues an oder lade
           ein gespeichertes Projekt (.anzeigetafel-Datei).
         </Muted>
-        <Columns template="1fr 1fr" gap={12}>
+        <Columns template="1fr 1fr" gap={12} keep>
           <Button
             variant={props.canContinue ? "default" : "start"}
             size="big"

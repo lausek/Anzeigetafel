@@ -67,11 +67,18 @@ export function refCode(name: string): string | null {
 
 function codeOfRef(ref: TeamRef): string {
   if (ref.kind === "place") return `${ref.place}${letters(ref.group ?? "").slice(0, 1)}` || "?";
-  // The match's initials and number, e.g. "H1" for "Halbfinale 1" or "S3" for "Spiel um Platz 3".
-  const words = ref.match.split(/\s+/);
+  return `${ref.kind === "winner" ? "S" : "V"}${matchCode(ref.match)}`.slice(0, 4);
+}
+
+/**
+ * The code for a named match: its initial and number, e.g. "H1" for "Halbfinale 1" or "S3" for
+ * "Spiel um Platz 3". The codes of its winner and loser build on it, like "SH1".
+ */
+export function matchCode(name: string): string {
+  const words = name.trim().split(/\s+/);
   const initial = letters(words[0] ?? "").slice(0, 1);
   const number = words.find((word) => /^\d+$/.test(word)) ?? "";
-  return `${ref.kind === "winner" ? "S" : "V"}${initial}${number}`.slice(0, 4);
+  return `${initial}${number}`.slice(0, 3);
 }
 
 /** The club types that start or end so many names that they tell no club apart. */
