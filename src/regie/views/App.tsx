@@ -140,6 +140,7 @@ export function App(props: { saved: Session | null }) {
               groups={project.groups}
               teams={game.resolved()}
               crests={project.crests}
+              code={regie.looks.code}
               current={game.current()}
               phase={game.clock().phase}
               onSelect={selectMatch}

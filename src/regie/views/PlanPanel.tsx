@@ -175,6 +175,9 @@ export function PlanPanel(props: {
             display: "flex",
             "flex-direction": "column",
             gap: "8px",
+            // Each line is a grid of its own. Where the window is too narrow for a match, the
+            // list takes the width of its widest line, so every line ends at the same place.
+            "min-width": "min-content",
             margin: 0,
             padding: 0,
             "list-style": "none",
