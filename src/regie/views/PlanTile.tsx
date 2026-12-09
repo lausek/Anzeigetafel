@@ -62,7 +62,8 @@ export function PlanTile(props: {
         when={props.plan.length > 0}
         fallback={<Muted>Noch keine Spiele. Lege sie unter „Einstellungen“ an.</Muted>}
       >
-        <div style={{ "min-height": 0, "overflow-y": "auto", margin: "0 -16px -16px" }}>
+        {/* Both ways: on a phone the table is wider than the tile. */}
+        <div style={{ "min-height": 0, overflow: "auto", margin: "0 -16px -16px" }}>
           <Show
             when={view() === "plan"}
             fallback={

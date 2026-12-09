@@ -1,8 +1,8 @@
-import { createSignal, For, Match, Switch as Choose } from "solid-js";
+import { createSignal, For, Match, Show, Switch as Choose } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { SOUND_KINDS } from "../../domain/project";
 import type { Regie } from "../createRegie";
-import { color, Columns, type Frame, Heading, Muted, Panel, radius, Stack } from "../../ui";
+import { color, Columns, type Frame, Heading, Muted, narrow, Panel, radius, Stack } from "../../ui";
 import { BoardSettings } from "./AnzeigetafelTile";
 import { ClockSettings } from "./ClockSettings";
 import { LAYOUT_OPTIONS, THEMES } from "./labels";
@@ -42,7 +42,8 @@ const STEPS: readonly { key: Step; title: string; purpose: string }[] = [
 
 /**
  * Everything that is set up before the tournament, as one page of numbered steps. A sidebar holds
- * the project and a list of the steps, which jumps to a step and marks the one being read.
+ * the project and a list of the steps, which jumps to a step and marks the one being read. Where
+ * the window is narrow, the project goes on top and the whole page scrolls through the steps.
  */
 export function SettingsView(props: { regie: Regie }) {
   const [current, setCurrent] = createSignal<Step>(STEPS[0].key);
@@ -83,16 +84,20 @@ export function SettingsView(props: { regie: Regie }) {
       <div
         ref={scroller}
         onScroll={follow}
-        style={{
-          "min-height": 0,
-          "overflow-y": "auto",
-          // The scrollbar keeps its room even while nothing scrolls, so the steps do not shift
-          // when it comes and goes, and keeps some distance from the tiles.
-          "scrollbar-gutter": "stable",
-          "padding-right": "24px",
-        }}
+        style={
+          narrow()
+            ? undefined
+            : {
+                "min-height": 0,
+                "overflow-y": "auto",
+                // The scrollbar keeps its room even while nothing scrolls, so the steps do not
+                // shift when it comes and goes, and keeps some distance from the tiles.
+                "scrollbar-gutter": "stable",
+                "padding-right": "24px",
+              }
+        }
       >
-        <Stack gap={48} style={{ "padding-bottom": "80px" }}>
+        <Stack gap={narrow() ? 32 : 48} style={{ "padding-bottom": narrow() ? "16px" : "80px" }}>
           <For each={STEPS}>
             {(step, index) => {
               const frame: Frame = (frameProps) => (
@@ -116,29 +121,32 @@ export function SettingsView(props: { regie: Regie }) {
       <aside
         style={{
           "min-height": 0,
-          "overflow-y": "auto",
+          "overflow-y": narrow() ? "visible" : "auto",
+          order: narrow() ? -1 : 0,
           display: "flex",
           "flex-direction": "column",
           gap: "24px",
         }}
       >
         <ProjectSection regie={props.regie} />
-        <nav
-          aria-label="Schritte"
-          style={{ display: "flex", "flex-direction": "column", gap: "2px" }}
-        >
-          <For each={STEPS}>
-            {(step, index) => (
-              <StepLink
-                number={index() + 1}
-                title={step.title}
-                summary={summary(props.regie, step.key)}
-                current={current() === step.key}
-                onClick={() => jump(step.key)}
-              />
-            )}
-          </For>
-        </nav>
+        <Show when={!narrow()}>
+          <nav
+            aria-label="Schritte"
+            style={{ display: "flex", "flex-direction": "column", gap: "2px" }}
+          >
+            <For each={STEPS}>
+              {(step, index) => (
+                <StepLink
+                  number={index() + 1}
+                  title={step.title}
+                  summary={summary(props.regie, step.key)}
+                  current={current() === step.key}
+                  onClick={() => jump(step.key)}
+                />
+              )}
+            </For>
+          </nav>
+        </Show>
       </aside>
     </Columns>
   );
@@ -163,8 +171,15 @@ function StepFrame(props: {
       aria-labelledby={props.id}
       style={{ display: "flex", "flex-direction": "column", gap: "12px" }}
     >
-      <div style={{ display: "flex", "align-items": "flex-end", gap: "16px" }}>
-        <div style={{ flex: 1, "min-width": 0 }}>
+      <div
+        style={{
+          display: "flex",
+          "flex-wrap": "wrap",
+          "align-items": "flex-end",
+          gap: "12px 16px",
+        }}
+      >
+        <div style={{ flex: "1 1 240px", "min-width": 0 }}>
           <Heading id={props.id} size="medium">
             <span style={{ color: color.muted }}>{props.number}</span> {props.title}
           </Heading>
@@ -172,7 +187,8 @@ function StepFrame(props: {
         </div>
         {props.actions}
       </div>
-      <Panel>{props.children}</Panel>
+      {/* A list wider than a phone scrolls sideways within its tile, not the whole page. */}
+      <Panel style={{ "overflow-x": "auto" }}>{props.children}</Panel>
     </section>
   );
 }

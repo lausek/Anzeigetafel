@@ -4,7 +4,7 @@ import { PROJECT_ACCEPT } from "../../domain/projectFile";
 import { createRegie } from "../createRegie";
 import { pickFiles } from "../files";
 import type { Session } from "../storage";
-import { Button, color, Columns, Page, Stack, Warning } from "../../ui";
+import { Button, color, Columns, narrow, Page, Stack, Warning } from "../../ui";
 import { AnzeigetafelTile } from "./AnzeigetafelTile";
 import { AppTitle, Copyright, NavTab } from "./AppChrome";
 import { alertLoadFailed, confirmDialog, confirmReplace } from "./Dialog";
@@ -24,6 +24,8 @@ export function App(props: { saved: Session | null }) {
   const setView = (next: View) => {
     if (next !== "start") setLeftStart(true);
     showView(next);
+    // Where the window is narrow the page scrolls as a whole: a new view starts at its top.
+    window.scrollTo(0, 0);
   };
 
   onSettled(() => {
@@ -64,7 +66,17 @@ export function App(props: { saved: Session | null }) {
           <Show when={view() !== "start"}>
             <AppTitle onClick={() => setView("start")} />
             <div style={{ color: color.muted }}>{project.name}</div>
-            <nav style={{ display: "flex", gap: "4px", "margin-left": "12px" }}>
+            <nav
+              style={{
+                display: "flex",
+                gap: "4px",
+                // Where the window is narrow, the tabs take a line of their own, their text in
+                // line with the title.
+                ...(narrow()
+                  ? { width: "100%", "margin-left": "-12px" }
+                  : { "margin-left": "12px" }),
+              }}
+            >
               <NavTab active={view() === "live"} onClick={() => setView("live")}>
                 Live
               </NavTab>

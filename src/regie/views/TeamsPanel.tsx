@@ -37,7 +37,8 @@ export function TeamsPanel(props: {
       // In pixels, as the header's smaller font would make em narrower than in the rows.
       // As wide as the header's "Wappen", which is wider than the crest.
       "56px",
-      "minmax(0, 1fr)",
+      // Never narrower than a name needs, on a phone the list scrolls sideways instead.
+      "minmax(140px, 1fr)",
       // Kürzel and Farbe.
       "64px",
       "64px",
