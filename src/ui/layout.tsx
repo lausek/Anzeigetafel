@@ -1,7 +1,7 @@
-import { Show } from "solid-js";
+import { Show, useContext } from "solid-js";
 import { dynamic, type JSX } from "@solidjs/web";
 import { color, radius } from "./theme";
-import { narrow } from "./viewport";
+import { NarrowLayout } from "./viewport";
 
 type Box = { style?: JSX.CSSProperties; children?: JSX.Element };
 
@@ -172,10 +172,11 @@ export function Warning(props: Box & { framed?: boolean }) {
 
 /**
  * The whole page: a `header` row on top, the content filling the rest and a `footer` below.
- * It fits the window, so its tiles scroll on their own, but grows with its content where the
- * window is narrow, so the page scrolls as a whole.
+ * It fits the window, so its tiles scroll on their own, but grows with its content in a
+ * `NarrowLayout`, so the page scrolls as a whole.
  */
 export function Page(props: Box & { header?: JSX.Element; footer?: JSX.Element }) {
+  const narrow = useContext(NarrowLayout);
   return (
     <div
       style={{
@@ -208,10 +209,11 @@ export function Page(props: Box & { header?: JSX.Element; footer?: JSX.Element }
 }
 
 /**
- * Columns side by side, sized by `template`, as in CSS `grid-template-columns`. Where the window
- * is narrow they go below each other, unless they `keep` side by side.
+ * Columns side by side, sized by `template`, as in CSS `grid-template-columns`. In a
+ * `NarrowLayout` they go below each other, unless they `keep` side by side.
  */
 export function Columns(props: Box & { template: string; gap?: Length; keep?: boolean }) {
+  const narrow = useContext(NarrowLayout);
   return (
     <div
       style={{

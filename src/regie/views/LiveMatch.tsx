@@ -2,7 +2,7 @@ import { Show } from "solid-js";
 import { formatClock, isEndingSoon, remainingMs } from "../../shared/state";
 import type { Side } from "../../domain/match";
 import type { Game } from "../game";
-import { Button, color, Columns, narrow, Panel, Row, Stack, TextInput } from "../../ui";
+import { Button, color, Columns, narrow, Panel, Row, Stack, TextInput, touch } from "../../ui";
 import { confirmDialog, overtimeDialog } from "./Dialog";
 import { PHASE_LABEL } from "./labels";
 
@@ -66,8 +66,8 @@ export function LiveMatch(props: { game: Game; now: number }) {
                       ? "Weiter"
                       : "Anpfiff"}
                 </Button>
-                {/* A phone has no space bar. */}
-                <Show when={!narrow()}>
+                {/* A phone or a tablet usually has no space bar. */}
+                <Show when={!touch()}>
                   <div style={{ "font-size": "13px", color: color.muted }}>
                     Leertaste: Anpfiff / Pause
                   </div>

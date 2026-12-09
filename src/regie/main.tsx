@@ -1,4 +1,5 @@
 import { render } from "@solidjs/web";
+import { narrow, NarrowLayout } from "../ui";
 import { loadSession, type Session } from "./storage";
 import { App } from "./views/App";
 import { StorageError } from "./views/StorageError";
@@ -17,7 +18,15 @@ async function startup(): Promise<Startup> {
 
 const started = await startup();
 render(
-  () =>
-    "error" in started ? <StorageError error={started.error} /> : <App saved={started.session} />,
+  () => (
+    // The Regie lays out for a phone wherever its window is narrow.
+    <NarrowLayout value={narrow}>
+      {"error" in started ? (
+        <StorageError error={started.error} />
+      ) : (
+        <App saved={started.session} />
+      )}
+    </NarrowLayout>
+  ),
   document.getElementById("root")!,
 );
