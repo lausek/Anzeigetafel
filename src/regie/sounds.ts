@@ -1,4 +1,4 @@
-import { SOUND_KINDS, type SoundFile, type SoundKind } from "./project";
+import { SOUND_KINDS, type SoundFile, type SoundKind } from "../domain/project";
 
 const base = import.meta.env.BASE_URL;
 

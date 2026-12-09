@@ -1,9 +1,3 @@
-/**
- * Club crests: team name to image, as a PNG data URL. A string travels to the Anzeigetafel and
- * into the browser's storage as it is, and renders straight in an `<img>`.
- */
-export type Crests = Record<string, string>;
-
 /** Crests are scaled down to fit this size. FuPa serves them up to 200x200. */
 const CREST_SIZE = 200;
 
@@ -43,7 +37,7 @@ const SEASON = / (\d{2})\/\d{2}$/;
  * Spielgemeinschaft. They are searched apart from the clubs, as FuPa returns at most 20 results
  * and the seasons of one team would crowd out the other clubs.
  */
-export async function searchFupa(query: string, signal: AbortSignal): Promise<CrestCandidate[]> {
+export async function searchFupa(query: string, signal?: AbortSignal): Promise<CrestCandidate[]> {
   const [clubs, teams] = await Promise.all([
     fupaQuery(query, "club", signal),
     fupaQuery(query, "teamseason", signal),
@@ -65,7 +59,7 @@ export async function searchFupa(query: string, signal: AbortSignal): Promise<Cr
   });
 }
 
-async function fupaQuery(query: string, type: string, signal: AbortSignal): Promise<FupaResult[]> {
+async function fupaQuery(query: string, type: string, signal?: AbortSignal): Promise<FupaResult[]> {
   const response = await fetch(`${FUPA_SEARCH}?${new URLSearchParams({ q: query, type })}`, {
     signal,
   });
@@ -97,7 +91,7 @@ function seasonOf(team: FupaResult): number {
 }
 
 /** The crest of FuPa's best match for a team, or null if FuPa has none. */
-export async function bestFupaCrest(team: string, signal: AbortSignal): Promise<string | null> {
+export async function bestFupaCrest(team: string, signal?: AbortSignal): Promise<string | null> {
   const [best] = await searchFupa(team, signal);
   return best ? crestFromUrl(best.imageUrl) : null;
 }
@@ -362,27 +356,6 @@ function unmixFringe(
     data[i + 2] = unmix(data[i + 2]!);
     data[i + 3] = data[i + 3]! * alpha;
   }
-}
-
-/** The bytes of a crest, to save it as a file. */
-export function crestBytes(crest: string): Uint8Array {
-  const base64 = crest.slice(crest.indexOf(",") + 1);
-  return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
-}
-
-/** A crest from the bytes of a PNG file. */
-export function crestFromBytes(bytes: Uint8Array): string {
-  let binary = "";
-  // In chunks, as spreading a large array into one call overflows the stack.
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  return `data:image/png;base64,${btoa(binary)}`;
-}
-
-/** The crest of a team, if it has one. */
-export function crestOf(crests: Crests, team: string): string | null {
-  return crests[team.trim()] ?? null;
 }
 
 /** Crests are scaled down to this size to find their color: enough for its areas, and fast. */

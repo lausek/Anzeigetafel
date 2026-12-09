@@ -1,6 +1,6 @@
 import { For } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { Button, color, Heading, Muted, Page, Panel, Row, Warning } from "../ui";
+import { Button, color, Heading, Muted, Page, Panel, Row, Warning } from "../../ui";
 
 interface BrowserApi {
   name: string;

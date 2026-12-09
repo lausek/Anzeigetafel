@@ -1,8 +1,8 @@
 import { createMemo, createSignal, type Store } from "solid-js";
 import { crestColor } from "./crests";
-import type { Project } from "./project";
-import { refCode, teamCodes } from "./teamCodes";
-import { teamsOf } from "./tournament";
+import type { Project } from "../domain/project";
+import { refCode, teamCodes } from "../domain/teamCodes";
+import { teamsOf } from "../domain/tournament";
 
 /**
  * Each team's code and club color, as the board shows them: what the operator typed in, or else

@@ -1,4 +1,4 @@
-import type { PlannedMatch } from "./game";
+import type { PlannedMatch } from "./match";
 
 /**
  * The game plan format: one match per line, `Team1;Team2`, as the legacy app wrote it. An

@@ -1,4 +1,4 @@
-import type { PlannedMatch } from "./game";
+import type { PlannedMatch } from "./match";
 
 /** Points for a win and for a draw. A loss gives none. */
 const POINTS = { win: 3, draw: 1 } as const;

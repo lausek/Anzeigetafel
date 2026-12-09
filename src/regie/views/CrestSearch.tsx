@@ -10,10 +10,10 @@ import {
   TextButton,
   TextInput,
   Warning,
-} from "../ui";
-import { crestFromFile, crestFromUrl, searchFupa, type CrestCandidate } from "./crests";
+} from "../../ui";
+import { crestFromFile, crestFromUrl, searchFupa, type CrestCandidate } from "../crests";
 import { MODAL_TITLE_ID, openModal } from "./Dialog";
-import { pickFiles } from "./files";
+import { pickFiles } from "../files";
 
 /** How long typing has to pause before the search starts. */
 const DEBOUNCE_MS = 300;

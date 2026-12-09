@@ -1,7 +1,7 @@
 import { onSettled, Show } from "solid-js";
 import { render, type JSX } from "@solidjs/web";
-import { Button, color, Field, Heading, Muted, radius, Row, Stack, TextInput } from "../ui";
-import { ProjectFormatError } from "./project";
+import { ProjectFormatError } from "../../domain/projectFile";
+import { Button, color, Field, Heading, Muted, radius, Row, Stack, TextInput } from "../../ui";
 
 export interface ConfirmOptions {
   title: string;
@@ -42,9 +42,14 @@ export function confirmReplace(): Promise<boolean> {
   });
 }
 
-/** What to tell the user when `importProject` failed. */
-export function importErrorMessage(error: unknown): string {
-  return error instanceof ProjectFormatError ? error.message : "Das Projekt ließ sich nicht lesen.";
+/** Tells the user that a project could not be loaded, and why if the file is to blame. */
+export async function alertLoadFailed(error: unknown): Promise<void> {
+  if (!(error instanceof ProjectFormatError)) console.error(error);
+  await alertDialog({
+    title: "Projekt nicht geladen",
+    message:
+      error instanceof ProjectFormatError ? error.message : "Das Projekt ließ sich nicht lesen.",
+  });
 }
 
 interface DialogOptions {

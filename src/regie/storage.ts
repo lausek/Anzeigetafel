@@ -1,7 +1,7 @@
 import type { ClockProgress } from "./game";
-import { withPlanGroups } from "./plan";
-import { emptyProject, type Project } from "./project";
-import { withPlanTeams } from "./tournament";
+import { withPlanGroups } from "../domain/planCsv";
+import { emptyProject, type Project } from "../domain/project";
+import { withPlanTeams } from "../domain/tournament";
 
 /**
  * The open project and its running clock live in IndexedDB, so a reload or a crash picks up
