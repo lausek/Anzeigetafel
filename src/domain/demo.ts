@@ -30,22 +30,24 @@ export function demoProject(): Project {
   };
 }
 
-/** Group B of the demo, whose teams the board shows before the project has a plan. */
-const [demoHome, demoAway, demoNextHome, demoNextAway] = DEMO_TEAMS.filter(
-  (team) => team.group === "B",
-).map((team) => team.name);
+/** The name of a team from `DEMO_TEAMS`, which the board shows before the project has a plan. */
+function demoTeam(name: string): string {
+  const team = DEMO_TEAMS.find((team) => team.name === name);
+  if (!team) throw new Error(`The demo has no team named ${name}`);
+  return team.name;
+}
 
 /**
  * The match the board shows before the project has a plan. Its club colors are set as if by hand,
  * so they win over whatever a crest gives.
  */
 export const DEMO_MATCH = {
-  home: { name: demoHome!, color: "#5c3a21" },
-  away: { name: demoAway!, color: "#0054a6" },
+  home: { name: demoTeam("FC St. Pauli"), color: "#5c3a21" },
+  away: { name: demoTeam("SV Babelsberg 03"), color: "#0054a6" },
 };
 
 /** The match after `DEMO_MATCH`. */
-const DEMO_NEXT = { home: demoNextHome!, away: demoNextAway! };
+const DEMO_NEXT = { home: demoTeam("FC Carl Zeiss Jena"), away: demoTeam("BSG Chemie Leipzig") };
 
 /**
  * A match from the demo, so the look can be judged before the project has a plan. `crests` holds
