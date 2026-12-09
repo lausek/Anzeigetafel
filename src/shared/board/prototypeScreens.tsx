@@ -1,10 +1,6 @@
 /**
- * PROTOTYPE (branch prototype/display-modes): the board's screens besides the match. Three
- * designs for the pause, picked by `display.variant`, and one for the winners.
- *
- *     A  Folien    every slide takes the whole board, dots at the foot
- *     B  Band      the next match stays in a band on top, the rest rotates below it
- *     C  Geteilt   the next match and the ones after it on the left, the tables rotate right
+ * PROTOTYPE (branch prototype/display-modes): the board's screens besides the match. In the
+ * pause every slide takes the whole board; after the match, the podium.
  */
 import { For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
@@ -12,7 +8,6 @@ import { boardPalette } from "../../ui";
 import {
   formatClock,
   slideIndex,
-  slideProgress,
   type BoardTeam,
   type Display,
   type GameState,
@@ -55,64 +50,10 @@ const kicker = (p: Palette, size = 2.6): JSX.CSSProperties => ({
 
 export function PauseScreen(props: ScreenProps & { display: Pause }) {
   const p = () => boardPalette[props.state.look.theme];
-  const index = () => slideIndex(props.display, props.now);
-  const slide = () => props.display.slides[index()];
-  const progress = () => slideProgress(props.display, props.now);
-  const common = () => ({ p: p(), now: props.now });
+  const slide = () => props.display.slides[slideIndex(props.display, props.now)];
   return (
-    <div style={frame(p())}>
-      <Show when={props.display.variant === "A"}>
-        <div
-          style={{
-            height: "100%",
-            display: "grid",
-            "grid-template-rows": "1fr auto",
-            padding: "5cqmin 6cqmin 3cqmin",
-          }}
-        >
-          <SlideView slide={slide()} {...common()} />
-          <Dots count={props.display.slides.length} index={index()} progress={progress()} p={p()} />
-        </div>
-      </Show>
-
-      <Show when={props.display.variant === "B"}>
-        <div style={{ height: "100%", display: "grid", "grid-template-rows": "auto 1fr auto" }}>
-          <Band upNext={props.display.upNext} {...common()} />
-          <div style={{ padding: "4cqmin 6cqmin 2cqmin", "min-height": 0 }}>
-            <SlideView slide={slide()} {...common()} />
-          </div>
-          <Bar count={props.display.slides.length} index={index()} progress={progress()} p={p()} />
-        </div>
-      </Show>
-
-      <Show when={props.display.variant === "C"}>
-        <div
-          style={{
-            height: "100%",
-            display: "grid",
-            "grid-template-columns": "minmax(0, 4fr) minmax(0, 6fr)",
-          }}
-        >
-          <Aside upNext={props.display.upNext} after={props.display.after} {...common()} />
-          <div
-            style={{
-              padding: "5cqmin 5cqmin 3cqmin",
-              display: "grid",
-              "grid-template-rows": "auto 1fr",
-              gap: "3cqmin",
-              "align-content": "start",
-              "min-height": 0,
-            }}
-          >
-            <GroupTabs slides={props.display.slides} index={index()} p={p()} />
-            <Show when={slide()?.kind === "table" ? slide() : undefined}>
-              {(s) => (
-                <Table rows={(s() as Extract<Slide, { kind: "table" }>).rows} p={p()} size={1.1} />
-              )}
-            </Show>
-          </div>
-        </div>
-      </Show>
+    <div style={{ ...frame(p()), padding: "5cqmin 6cqmin" }}>
+      <SlideView slide={slide()} p={p()} now={props.now} />
     </div>
   );
 }
@@ -409,191 +350,6 @@ function TeamInline(props: { team: BoardTeam; p: Palette; align: "start" | "end"
       >
         {props.team.name}
       </span>
-    </div>
-  );
-}
-
-/** A dot per slide, the current one filling up until the next. (Variant A) */
-function Dots(props: { count: number; index: number; progress: number; p: Palette }) {
-  return (
-    <div style={{ display: "flex", "justify-content": "center", gap: "1.2cqmin" }}>
-      <For each={Array.from({ length: props.count }, (_, i) => i)}>
-        {(i) => (
-          <div
-            style={{
-              width: i === props.index ? "6cqmin" : "1.2cqmin",
-              height: "1.2cqmin",
-              "border-radius": "1cqmin",
-              background: props.p.line,
-              overflow: "hidden",
-              transition: "width 0.4s",
-            }}
-          >
-            <div
-              style={{
-                height: "100%",
-                width: i === props.index ? `${props.progress * 100}%` : "0",
-                background: props.p.muted,
-              }}
-            />
-          </div>
-        )}
-      </For>
-    </div>
-  );
-}
-
-/** The next match in a band across the top. (Variant B) */
-function Band(props: { upNext: UpNextSlide; p: Palette; now: number }) {
-  return (
-    <div
-      style={{
-        padding: "3.5cqmin 6cqmin",
-        "border-bottom": `0.4cqmin solid ${props.p.line}`,
-        display: "grid",
-        gap: "1.5cqmin",
-      }}
-    >
-      <div style={{ display: "flex", "justify-content": "space-between", ...kicker(props.p) }}>
-        <span>
-          Gleich geht's weiter
-          <Show when={props.upNext.match?.label}>{(label) => <> · {label()}</>}</Show>
-        </span>
-        <Show when={props.upNext.match && kickoffText(props.upNext.match.kickoff, props.now)}>
-          {(text) => (
-            <span style={{ color: props.p.fg, "letter-spacing": "0.04em" }}>{text()}</span>
-          )}
-        </Show>
-      </div>
-      <Show
-        when={props.upNext.match}
-        fallback={<div style={{ "font-size": "6cqmin", "font-weight": 800 }}>Pause</div>}
-      >
-        {(match) => (
-          <div
-            style={{
-              display: "grid",
-              "grid-template-columns": "minmax(0, 1fr) auto minmax(0, 1fr)",
-              "align-items": "center",
-              gap: "3cqmin",
-              "font-size": "6cqmin",
-            }}
-          >
-            <TeamInline team={match().home} p={props.p} align="end" size={9} />
-            <div style={{ color: props.p.muted, "font-size": "4cqmin" }}>vs.</div>
-            <TeamInline team={match().away} p={props.p} align="start" size={9} />
-          </div>
-        )}
-      </Show>
-    </div>
-  );
-}
-
-/** A thin line at the foot, a segment per slide. (Variant B) */
-function Bar(props: { count: number; index: number; progress: number; p: Palette }) {
-  return (
-    <div style={{ display: "flex", gap: "0.6cqmin", height: "0.8cqmin" }}>
-      <For each={Array.from({ length: props.count }, (_, i) => i)}>
-        {(i) => (
-          <div style={{ flex: 1, background: props.p.line }}>
-            <div
-              style={{
-                height: "100%",
-                background: props.p.muted,
-                width:
-                  i < props.index ? "100%" : i === props.index ? `${props.progress * 100}%` : "0",
-              }}
-            />
-          </div>
-        )}
-      </For>
-    </div>
-  );
-}
-
-/** The next match and the ones after it, down the left. (Variant C) */
-function Aside(props: { upNext: UpNextSlide; after: UpcomingMatch[]; p: Palette; now: number }) {
-  return (
-    <div
-      style={{
-        padding: "5cqmin 4cqmin 4cqmin 5cqmin",
-        "border-right": `0.4cqmin solid ${props.p.line}`,
-        display: "grid",
-        "grid-template-rows": "auto auto 1fr",
-        gap: "3cqmin",
-        "min-height": 0,
-      }}
-    >
-      <div style={kicker(props.p)}>Gleich geht's weiter</div>
-      <Show
-        when={props.upNext.match}
-        fallback={<div style={{ "font-size": "5cqmin", "font-weight": 800 }}>Pause</div>}
-      >
-        {(match) => (
-          <div style={{ display: "grid", gap: "2cqmin" }}>
-            <Show when={match().label}>
-              <div style={kicker(props.p, 2.2)}>{match().label}</div>
-            </Show>
-            <div style={{ "font-size": "5.5cqmin", display: "grid", gap: "1.5cqmin" }}>
-              <TeamInline team={match().home} p={props.p} align="start" size={8} />
-              <TeamInline team={match().away} p={props.p} align="start" size={8} />
-            </div>
-            <Show when={kickoffText(match().kickoff, props.now)}>
-              {(text) => (
-                <div style={{ "font-size": "3.4cqmin", "font-weight": 700 }}>{text()}</div>
-              )}
-            </Show>
-          </div>
-        )}
-      </Show>
-      <div style={{ "align-self": "end", display: "grid", gap: "1.2cqmin" }}>
-        <div style={kicker(props.p, 2.2)}>Danach</div>
-        <AfterList p={props.p} matches={props.after} />
-      </div>
-    </div>
-  );
-}
-
-/** The matches after the next one, small. (Variant C) */
-function AfterList(props: { p: Palette; matches: UpcomingMatch[] }) {
-  return (
-    <div style={{ "font-size": "2.8cqmin", display: "grid", gap: "1.2cqmin" }}>
-      <For each={props.matches} fallback={<span style={{ color: props.p.muted }}>–</span>}>
-        {(match) => (
-          <div style={{ display: "flex", gap: "1.6cqmin", "align-items": "center" }}>
-            <span style={{ "font-weight": 800, width: "3.2em" }}>{match.kickoff ?? ""}</span>
-            <Mark team={match.home} size={3.6} p={props.p} />
-            <span style={{ "font-weight": 700 }}>{match.home.code}</span>
-            <span style={{ color: props.p.muted }}>:</span>
-            <span style={{ "font-weight": 700 }}>{match.away.code}</span>
-            <Mark team={match.away} size={3.6} p={props.p} />
-          </div>
-        )}
-      </For>
-    </div>
-  );
-}
-
-/** The groups as tabs, the one shown bright. (Variant C) */
-function GroupTabs(props: { slides: Slide[]; index: number; p: Palette }) {
-  return (
-    <div style={{ display: "flex", gap: "3cqmin", "align-items": "baseline" }}>
-      <div style={kicker(props.p, 3)}>Tabelle</div>
-      <For each={props.slides}>
-        {(slide, i) => (
-          <div
-            style={{
-              "font-size": "3.4cqmin",
-              "font-weight": 800,
-              color: i() === props.index ? props.p.fg : props.p.muted,
-              opacity: i() === props.index ? 1 : 0.5,
-              transition: "color 0.3s, opacity 0.3s",
-            }}
-          >
-            {slide.kind === "table" && slide.group ? `Gruppe ${slide.group}` : ""}
-          </div>
-        )}
-      </For>
     </div>
   );
 }

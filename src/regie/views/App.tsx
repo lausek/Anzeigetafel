@@ -10,7 +10,7 @@ import { AppTitle, Copyright, NavTab } from "./AppChrome";
 import { alertLoadFailed, confirmDialog, confirmReplace } from "./Dialog";
 import { LiveMatch } from "./LiveMatch";
 import { PlanTile } from "./PlanTile";
-import { PrototypeDisplayPanel, PrototypeSwitcher } from "./PrototypeDisplayPanel";
+import { PrototypeDisplayPanel } from "./PrototypeDisplayPanel";
 import { SettingsView } from "./SettingsView";
 import { StartView } from "./StartView";
 
@@ -160,7 +160,6 @@ export function App(props: { saved: Session | null }) {
             />
           </Stack>
         </Columns>
-        <PrototypeSwitcher display={regie.display} />
       </Show>
     </Page>
   );

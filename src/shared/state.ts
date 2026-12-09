@@ -18,23 +18,18 @@ export interface GameState {
 // PROTOTYPE display modes (branch prototype/display-modes). Throwaway, see PrototypeDisplay.
 // ---------------------------------------------------------------------------------------------
 
-/** Which of the prototype's pause designs the board draws. */
-export type PrototypeVariant = "A" | "B" | "C";
-
 export type Display =
   | { mode: "match" }
   | {
       mode: "pause";
-      variant: PrototypeVariant;
       slides: Slide[];
-      /** The next match, for the designs that keep it in view while the rest rotates. */
-      upNext: UpNextSlide;
-      /** The matches after the next one. */
-      after: UpcomingMatch[];
-      /** The slide shown at `since`; from then on the board moves on every `intervalMs`. */
+      /**
+       * The slide shown at `since`; from then on the board moves on every `intervalMs`, or stays
+       * on it when that is null.
+       */
       startIndex: number;
       since: number;
-      intervalMs: number;
+      intervalMs: number | null;
     }
   | { mode: "winners"; podium: (BoardTeam | null)[] };
 
@@ -76,12 +71,14 @@ export interface TableRow {
 
 /** The slide the board shows now. */
 export function slideIndex(display: Extract<Display, { mode: "pause" }>, now: number): number {
+  if (display.intervalMs === null) return display.startIndex;
   const steps = Math.max(0, Math.floor((now - display.since) / display.intervalMs));
   return (display.startIndex + steps) % Math.max(1, display.slides.length);
 }
 
-/** How far the current slide is, from 0 to 1. */
+/** How far the current slide is, from 0 to 1. Always 0 while the slides do not rotate. */
 export function slideProgress(display: Extract<Display, { mode: "pause" }>, now: number): number {
+  if (display.intervalMs === null) return 0;
   return (Math.max(0, now - display.since) % display.intervalMs) / display.intervalMs;
 }
 

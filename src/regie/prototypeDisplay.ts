@@ -6,14 +6,14 @@
  *     pause    slides that rotate on their own: the next match, the tables, the matches ahead
  *     winners  the podium, for the ceremony after the final
  *
- * The board works out the current slide itself from `since` and `intervalMs`, like the clock
- * from its end time, so the Regie publishes only when the operator changes something.
+ * While the slides rotate, the board works out the current one itself from `since` and
+ * `intervalMs`, like the clock from its end time, so the Regie publishes only on changes.
  */
 import { createEffect, createMemo, createSignal, type Store } from "solid-js";
+import { slideIndex } from "../shared/state";
 import type {
   BoardTeam,
   Display,
-  PrototypeVariant,
   Slide,
   TableRow,
   UpcomingMatch,
@@ -30,23 +30,14 @@ import type { TeamLooks } from "./teamLooks";
 
 export type DisplayMode = Display["mode"];
 
-export const PROTOTYPE_VARIANTS: { key: PrototypeVariant; name: string }[] = [
-  { key: "A", name: "Folien" },
-  { key: "B", name: "Nächstes Spiel als Band" },
-  { key: "C", name: "Geteilt" },
-];
-
-const readVariant = (): PrototypeVariant => {
-  const value = new URLSearchParams(location.search).get("variant");
-  return PROTOTYPE_VARIANTS.some((v) => v.key === value) ? (value as PrototypeVariant) : "A";
-};
+/** How long each slide stays while they rotate. */
+export const ROTATION_MS = 10_000;
 
 export function createPrototypeDisplay(project: Store<Project>, game: Game, looks: TeamLooks) {
   const [mode, setMode] = createSignal<DisplayMode>("match");
-  const [variant, setVariantSignal] = createSignal<PrototypeVariant>(readVariant());
   const [startIndex, setStartIndex] = createSignal(0);
   const [since, setSince] = createSignal(Date.now());
-  const [intervalMs, setIntervalMs] = createSignal(10_000);
+  const [rotating, setRotatingSignal] = createSignal(true);
 
   const team = (name: string): BoardTeam => ({
     name,
@@ -122,17 +113,8 @@ export function createPrototypeDisplay(project: Store<Project>, game: Game, look
     return { kind: "upcoming", matches };
   });
 
-  /** The slides the pause rotates through, in the current design. */
-  const slides = createMemo<Slide[]>(() => {
-    switch (variant()) {
-      case "A":
-        return [upNext(), ...tables(), ahead()];
-      case "B":
-        return [...tables(), ahead()];
-      case "C":
-        return tables();
-    }
-  });
+  /** The slides the pause rotates through. */
+  const slides = createMemo<Slide[]>(() => [upNext(), ...tables(), ahead()]);
 
   /** First, second and third, as far as they are decided. */
   const podium = createMemo<(BoardTeam | null)[]>(() => {
@@ -172,13 +154,10 @@ export function createPrototypeDisplay(project: Store<Project>, game: Game, look
       case "pause":
         return {
           mode: "pause",
-          variant: variant(),
           slides: slides(),
-          upNext: upNext(),
-          after: (ahead() as Extract<Slide, { kind: "upcoming" }>).matches.slice(1, 4),
           startIndex: Math.min(startIndex(), Math.max(0, slides().length - 1)),
           since: since(),
-          intervalMs: intervalMs(),
+          intervalMs: rotating() ? ROTATION_MS : null,
         };
     }
   });
@@ -200,8 +179,7 @@ export function createPrototypeDisplay(project: Store<Project>, game: Game, look
     display,
     mode,
     slides,
-    variant,
-    intervalMs,
+    rotating,
     show: (next: DisplayMode) => {
       if (next === "pause" && mode() !== "pause") restart(0);
       setMode(next);
@@ -211,16 +189,11 @@ export function createPrototypeDisplay(project: Store<Project>, game: Game, look
       setMode("pause");
       restart(index);
     },
-    setIntervalMs: (ms: number) => {
-      setIntervalMs(ms);
-      setSince(Date.now());
-    },
-    setVariant: (next: PrototypeVariant) => {
-      setVariantSignal(next);
-      restart(0);
-      const url = new URL(location.href);
-      url.searchParams.set("variant", next);
-      history.replaceState(null, "", url);
+    /** Turns the rotation on or off; it goes on from, or stays on, the slide shown now. */
+    setRotating: (on: boolean) => {
+      const shown = display();
+      if (shown.mode === "pause") restart(slideIndex(shown, Date.now()));
+      setRotatingSignal(on);
     },
   };
 }
