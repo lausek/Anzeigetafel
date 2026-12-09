@@ -38,6 +38,9 @@ Each team's code comes from its name and its color from its crest, both worked o
 Regie works offline, and both can be set by hand.
 The Regie always publishes the full state through a `StateTransport` (BroadcastChannel for now).
 The countdown is sent as an end timestamp and the Anzeigetafel renders the clock itself.
+Besides the match, the board can show a pause (slides of the next match, the tables and the matches
+ahead, rotating every 10 seconds or held on one) and the winners' podium. The rotation is sent as a
+start time, so the Anzeigetafel turns the slides itself.
 
 Rely only on long-supported browser APIs. Newer ones (`showSaveFilePicker`, Window Management,
 `setSinkId`, Wake Lock) are optional enhancements with a working fallback.

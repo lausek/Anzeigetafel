@@ -8,3 +8,4 @@ export * from "./theme";
 export * from "./viewport";
 export * from "./Sortable";
 export * from "./Tabs";
+export * from "./Tooltip";

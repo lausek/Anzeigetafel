@@ -4,12 +4,25 @@ import { Board } from "../../shared/Board";
 import type { GameState } from "../../shared/state";
 import { demoState } from "../../domain/demo";
 import type { Regie } from "../createRegie";
-import { color, Columns, Field, Panel, radius, Segmented, Slider, Stack } from "../../ui";
+import {
+  color,
+  Columns,
+  Field,
+  Panel,
+  radius,
+  Row,
+  Segmented,
+  Slider,
+  Stack,
+  TextButton,
+  Tooltip,
+} from "../../ui";
 import { LAYOUT_OPTIONS, THEMES } from "./labels";
+import { DisplayModeSwitch, PauseFields } from "./DisplayFields";
 
 /**
- * The Anzeigetafel as one tile on the Live page: a preview of the running match and how the
- * board looks.
+ * The Anzeigetafel as one tile on the Live page: a preview of the board, what it shows (the
+ * match, the pause or the winners) and the settings of that, and its colors for all of them.
  */
 export function AnzeigetafelTile(props: {
   regie: Regie;
@@ -23,17 +36,26 @@ export function AnzeigetafelTile(props: {
       title="Anzeigetafel"
       gap={14}
       actions={
-        <Show when={props.status}>
-          <span style={{ color: color.muted, "font-size": "14px" }}>{props.status}</span>
-        </Show>
+        <Row gap={10}>
+          <Show when={props.status}>
+            <span style={{ color: color.muted, "font-size": "14px" }}>{props.status}</span>
+          </Show>
+          <ThemeToggle regie={props.regie} />
+        </Row>
       }
     >
       <BoardPreview
-        state={props.regie.game.state()}
+        state={props.regie.boardState()}
         now={props.regie.now()}
         overlay={props.overlay}
       />
-      <LookFields regie={props.regie} />
+      <DisplayModeSwitch display={props.regie.display} game={props.regie.game} />
+      <Show when={props.regie.display.mode() === "match"}>
+        <LayoutFields regie={props.regie} />
+      </Show>
+      <Show when={props.regie.display.mode() === "pause"}>
+        <PauseFields display={props.regie.display} now={props.regie.now()} />
+      </Show>
     </Panel>
   );
 }
@@ -54,7 +76,8 @@ export function BoardSettings(props: { regie: Regie }) {
         now={props.regie.now()}
       />
       <Stack gap={14}>
-        <LookFields regie={props.regie} />
+        <LayoutFields regie={props.regie} />
+        <ThemeField regie={props.regie} />
       </Stack>
     </Columns>
   );
@@ -90,8 +113,8 @@ function BoardPreview(props: { state: GameState; now: number; overlay?: JSX.Elem
   );
 }
 
-/** How the board looks: its layout, its colors and the size of the teams and the clock. */
-function LookFields(props: { regie: Regie }) {
+/** How the board lays out the match: its layout and the size of the teams and the clock. */
+function LayoutFields(props: { regie: Regie }) {
   const look = () => props.regie.game.state().look;
   const setLook = props.regie.settings.setLook;
   return (
@@ -102,9 +125,6 @@ function LookFields(props: { regie: Regie }) {
           value={look().layout}
           onChange={(layout) => setLook({ layout })}
         />
-      </Field>
-      <Field label="Farben" as="div">
-        <Segmented options={THEMES} value={look().theme} onChange={(theme) => setLook({ theme })} />
       </Field>
       <Field label="Größe Teams und Tore">
         <Slider
@@ -125,5 +145,43 @@ function LookFields(props: { regie: Regie }) {
         />
       </Field>
     </>
+  );
+}
+
+/** The board's colors, for everything it shows. On the settings page; the tile has an icon. */
+function ThemeField(props: { regie: Regie }) {
+  const look = () => props.regie.game.state().look;
+  return (
+    <Field label="Farben" as="div">
+      <Segmented
+        options={THEMES}
+        value={look().theme}
+        onChange={(theme) => props.regie.settings.setLook({ theme })}
+      />
+    </Field>
+  );
+}
+
+/**
+ * Swaps the board's colors, as an icon in the tile's corner: a circle half white, half black.
+ * Its hint names the colors it switches to.
+ */
+function ThemeToggle(props: { regie: Regie }) {
+  const theme = () => props.regie.game.state().look.theme;
+  const next = () => (theme() === "dark" ? "light" : "dark");
+  const hint = () => `${THEMES.find((t) => t.value === next())!.label} anzeigen`;
+  return (
+    <Tooltip text={hint()}>
+      <TextButton
+        aria-label={hint()}
+        onClick={() => props.regie.settings.setLook({ theme: next() })}
+        style={{ display: "grid", "place-items": "center", padding: "2px", margin: "-2px 0" }}
+      >
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+          <circle cx="9" cy="9" r="7.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+          <path d="M9 1.5 A7.5 7.5 0 0 1 9 16.5 Z" fill="currentColor" />
+        </svg>
+      </TextButton>
+    </Tooltip>
   );
 }
