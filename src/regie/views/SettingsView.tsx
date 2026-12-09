@@ -50,27 +50,38 @@ export function SettingsView(props: { regie: Regie }) {
   const sections: Partial<Record<Step, HTMLElement>> = {};
   let scroller!: HTMLDivElement;
 
+  // The step jumped to from the sidebar. It stays marked until the operator scrolls again, as a
+  // short step near the end never reaches the reading line.
+  let jumpedTo: Step | null = null;
+
   const jump = (step: Step) => {
+    jumpedTo = step;
+    setCurrent(step);
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     sections[step]?.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
   };
 
+  /** The operator scrolls again: the steps follow the reading line from here on. */
+  const release = () => {
+    jumpedTo = null;
+  };
+
   /**
-   * The step being read: the last one whose heading has scrolled past the upper third. At the
-   * very end it is the last step, which may be too short to reach that far.
+   * The step being read: the last one whose heading has passed the reading line. The line moves
+   * down the window as the page scrolls, from its top edge at the start to its bottom edge at the
+   * end, so the first and the last step are marked there however short they are.
    */
   const follow = () => {
-    if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4) {
-      setCurrent(STEPS[STEPS.length - 1]!.key);
-      return;
-    }
-    const mark = scroller.getBoundingClientRect().top;
+    if (jumpedTo) return;
+    const box = scroller.getBoundingClientRect();
+    const range = scroller.scrollHeight - scroller.clientHeight;
+    const progress = range > 0 ? Math.min(1, scroller.scrollTop / range) : 0;
+    const line = box.top + progress * scroller.clientHeight;
     let found = STEPS[0]!.key;
-    for (const [idx, step] of STEPS.entries()) {
+    for (const step of STEPS) {
       const top = sections[step.key]?.getBoundingClientRect().top;
-      // if the first tile is slim we need to reduce the sidebar highlight detection tolerance a bit.
-      const markWithTolerance = mark + (0 < idx ? scroller.clientHeight / 4 : 0);
-      if (top !== undefined && top <= markWithTolerance) found = step.key;
+      // A pixel of slack for the fractions a scrolled page lands on.
+      if (top !== undefined && top <= line + 1) found = step.key;
     }
     setCurrent(found);
   };
@@ -84,6 +95,10 @@ export function SettingsView(props: { regie: Regie }) {
       <div
         ref={scroller}
         onScroll={follow}
+        onWheel={release}
+        onTouchStart={release}
+        onKeyDown={release}
+        onPointerDown={release}
         style={
           narrow()
             ? undefined
