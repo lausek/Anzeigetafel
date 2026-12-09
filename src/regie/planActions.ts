@@ -1,5 +1,5 @@
 import { createMemo, type Store, type StoreSetter } from "solid-js";
-import type { PlannedMatch, Side } from "../domain/match";
+import type { PlannedMatch } from "../domain/match";
 import { isCsvCell, parsePlan } from "../domain/planCsv";
 import {
   addBreak,
@@ -87,7 +87,7 @@ export function createPlanActions(
       return true;
     },
     setMatchGroup: edit(setMatchGroup),
-    setMatchTeam: edit(setMatchTeam) as (index: number, side: Side, name: string) => void,
+    setMatchTeam: edit(setMatchTeam),
     addBreak: edit(addBreak),
     removeBreak: edit(removeBreak),
     setBreakDuration: edit(setBreakDuration),
