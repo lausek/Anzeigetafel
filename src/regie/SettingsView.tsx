@@ -72,6 +72,11 @@ type Step = "teams" | "plan" | "times" | "board" | "sounds";
 
 const STEPS: readonly { key: Step; title: string; purpose: string }[] = [
   {
+    key: "times",
+    title: "Zeiten",
+    purpose: "Wie lange ein Spiel dauert und wann das Turnier beginnt.",
+  },
+  {
     key: "teams",
     title: "Teams",
     purpose: "Wer spielt mit: Namen, Gruppen, Wappen, Kürzel und Farben.",
@@ -81,11 +86,6 @@ const STEPS: readonly { key: Step; title: string; purpose: string }[] = [
     title: "Spielplan",
     purpose:
       "Wer wann gegen wen spielt. Wird aus den Teams vorgeschlagen und lässt sich umstellen.",
-  },
-  {
-    key: "times",
-    title: "Zeiten",
-    purpose: "Wie lange ein Spiel dauert und wann das Turnier beginnt.",
   },
   { key: "board", title: "Anzeigetafel", purpose: "Wie die Anzeigetafel auf dem Beamer aussieht." },
   {
@@ -101,7 +101,7 @@ const STEPS: readonly { key: Step; title: string; purpose: string }[] = [
  * the project and a list of the steps, which jumps to a step and marks the one being read.
  */
 export function SettingsView(props: SettingsProps) {
-  const [current, setCurrent] = createSignal<Step>("teams");
+  const [current, setCurrent] = createSignal<Step>(STEPS[0].key);
   const sections: Partial<Record<Step, HTMLElement>> = {};
   let scroller!: HTMLDivElement;
 
@@ -119,11 +119,13 @@ export function SettingsView(props: SettingsProps) {
       setCurrent(STEPS[STEPS.length - 1]!.key);
       return;
     }
-    const mark = scroller.getBoundingClientRect().top + scroller.clientHeight / 3;
+    const mark = scroller.getBoundingClientRect().top;
     let found = STEPS[0]!.key;
-    for (const step of STEPS) {
+    for (const [idx, step] of STEPS.entries()) {
       const top = sections[step.key]?.getBoundingClientRect().top;
-      if (top !== undefined && top <= mark) found = step.key;
+      // if the first tile is slim we need to reduce the sidebar highlight detection tolerance a bit.
+      const markWithTolerance = mark + (0 < idx ? scroller.clientHeight / 4 : 0);
+      if (top !== undefined && top <= markWithTolerance) found = step.key;
     }
     setCurrent(found);
   };
