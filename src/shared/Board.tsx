@@ -1,7 +1,7 @@
 import { Match, Show, Switch } from "solid-js";
 import { Classic, Codes, Halves, Row, Stacked } from "./board/layouts";
 import { createBoardModel, type BoardProps } from "./board/parts";
-import { PauseScreen, WinnersScreen } from "./board/prototypeScreens";
+import { PauseScreen, WinnersScreen } from "./board/screens";
 
 /**
  * The scoreboard itself. The Anzeigetafel renders it fullscreen, the Regie renders it as a
@@ -11,7 +11,7 @@ import { PauseScreen, WinnersScreen } from "./board/prototypeScreens";
 export function Board(props: BoardProps) {
   const m = createBoardModel(props);
   const layout = () => props.state.look.layout;
-  // PROTOTYPE: the screens besides the match.
+  // The screens besides the match.
   const display = () => props.state.display;
   const pause = () => {
     const d = display();

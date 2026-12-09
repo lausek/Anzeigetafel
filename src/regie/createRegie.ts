@@ -12,7 +12,7 @@ import { createBroadcastChannelTransport } from "../shared/transport";
 import { demoProject } from "../domain/demo";
 import { emptyProject, type Project } from "../domain/project";
 import { createGame } from "./game";
-import { createPrototypeDisplay } from "./prototypeDisplay";
+import { createBoardDisplay } from "./display";
 import { createPlanActions } from "./planActions";
 import { createProjectActions } from "./projectActions";
 import { createSettingsActions } from "./settingsActions";
@@ -43,8 +43,8 @@ export function createRegie(saved: Session | null) {
   const looks = createTeamLooks(project);
   const game = createGame(project, setProject, looks, saved?.clock ?? null);
   const now = createNow();
-  // PROTOTYPE: the board with what it shows besides the match.
-  const display = createPrototypeDisplay(project, game, looks);
+  // What the board shows: the match, the pause or the winners.
+  const display = createBoardDisplay(project, game, looks);
   const boardState = createMemo(() => ({ ...game.state(), display: display.display() }));
 
   // The board goes to the Anzeigetafel with every change, and again whenever one announces itself.
@@ -96,7 +96,7 @@ export function createRegie(saved: Session | null) {
     project,
     /** The match on the board and its clock. */
     game,
-    /** PROTOTYPE: what the board shows, and the whole state it is published with. */
+    /** What the board shows, and the whole state it is published with. */
     display,
     boardState,
     /** Each team's code and color. */

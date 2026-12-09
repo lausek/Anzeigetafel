@@ -10,12 +10,12 @@ export interface GameState {
   /** The match after the current one, shown small on the Anzeigetafel. */
   next: Match | null;
   look: Look;
-  /** PROTOTYPE: what the board shows. Without one, the match. */
+  /** What the board shows. Without one, the match. */
   display?: Display;
 }
 
 // ---------------------------------------------------------------------------------------------
-// PROTOTYPE display modes (branch prototype/display-modes). Throwaway, see PrototypeDisplay.
+// What the board shows besides the match (see `createBoardDisplay`).
 // ---------------------------------------------------------------------------------------------
 
 export type Display =

@@ -1,6 +1,6 @@
 /**
- * PROTOTYPE (branch prototype/display-modes): the board's screens besides the match. In the
- * pause every slide takes the whole board; after the match, the podium.
+ * The board's screens besides the match: in the pause every slide takes the whole board, after
+ * the final the podium.
  */
 import { For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";

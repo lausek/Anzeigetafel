@@ -1,11 +1,11 @@
 /**
- * PROTOTYPE (branch prototype/display-modes): what the board shows, in the Anzeigetafel tile:
+ * What the board shows, in the Anzeigetafel tile:
  * the switch between match, pause and winners, and the pause's slides.
  */
 import { For, Show } from "solid-js";
 import { slideIndex, slideProgress } from "../../shared/state";
 import type { Game } from "../game";
-import { slideLabel, type DisplayMode, type PrototypeDisplay } from "../prototypeDisplay";
+import { slideLabel, type DisplayMode, type BoardDisplay } from "../display";
 import { color, Field, radius, Segmented, Stack, Switch, TextButton } from "../../ui";
 import { confirmDialog } from "./Dialog";
 
@@ -16,7 +16,7 @@ const MODES: { value: DisplayMode; label: string }[] = [
 ];
 
 /** Asks first when the board would leave a running match. */
-async function mayLeaveMatch(game: Game, display: PrototypeDisplay): Promise<boolean> {
+async function mayLeaveMatch(game: Game, display: BoardDisplay): Promise<boolean> {
   if (display.mode() !== "match" || game.clock().phase !== "running") return true;
   return confirmDialog({
     title: "Das Spiel läuft noch",
@@ -26,7 +26,7 @@ async function mayLeaveMatch(game: Game, display: PrototypeDisplay): Promise<boo
 }
 
 /** Match, pause or winners. Leaving a running match asks first. */
-export function DisplayModeSwitch(props: { display: PrototypeDisplay; game: Game }) {
+export function DisplayModeSwitch(props: { display: BoardDisplay; game: Game }) {
   const show = async (mode: DisplayMode) => {
     if (mode === props.display.mode()) return;
     if (mode !== "match" && !(await mayLeaveMatch(props.game, props.display))) return;
@@ -38,7 +38,7 @@ export function DisplayModeSwitch(props: { display: PrototypeDisplay; game: Game
 }
 
 /** The pause's slides, each a button that shows it, and whether they rotate. */
-export function PauseFields(props: { display: PrototypeDisplay; now: number }) {
+export function PauseFields(props: { display: BoardDisplay; now: number }) {
   const d = () => props.display;
   const pause = () => {
     const shown = d().display();

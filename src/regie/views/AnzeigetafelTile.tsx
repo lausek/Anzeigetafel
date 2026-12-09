@@ -18,7 +18,7 @@ import {
   Tooltip,
 } from "../../ui";
 import { LAYOUT_OPTIONS, THEMES } from "./labels";
-import { DisplayModeSwitch, PauseFields } from "./PrototypeDisplayFields";
+import { DisplayModeSwitch, PauseFields } from "./DisplayFields";
 
 /**
  * The Anzeigetafel as one tile on the Live page: a preview of the board, what it shows (the

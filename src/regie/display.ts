@@ -1,6 +1,5 @@
 /**
- * PROTOTYPE (branch prototype/display-modes): what the board shows besides the match. Throwaway:
- * kept in memory only, nothing goes into the project file.
+ * What the board shows besides the match. Kept in memory only: nothing goes into the project file.
  *
  *     match    the board as it is
  *     pause    slides that rotate on their own: the next match, the tables, the matches ahead
@@ -33,7 +32,7 @@ export type DisplayMode = Display["mode"];
 /** How long each slide stays while they rotate. */
 export const ROTATION_MS = 10_000;
 
-export function createPrototypeDisplay(project: Store<Project>, game: Game, looks: TeamLooks) {
+export function createBoardDisplay(project: Store<Project>, game: Game, looks: TeamLooks) {
   const [mode, setMode] = createSignal<DisplayMode>("match");
   const [startIndex, setStartIndex] = createSignal(0);
   const [since, setSince] = createSignal(Date.now());
@@ -198,7 +197,7 @@ export function createPrototypeDisplay(project: Store<Project>, game: Game, look
   };
 }
 
-export type PrototypeDisplay = ReturnType<typeof createPrototypeDisplay>;
+export type BoardDisplay = ReturnType<typeof createBoardDisplay>;
 
 /** What a slide is called in the Regie. */
 export function slideLabel(slide: Slide): string {
