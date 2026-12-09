@@ -136,8 +136,10 @@ export function createBoardDisplay(project: Store<Project>, game: Game, looks: T
         third >= 0 ? outcome(third, "winner") : null,
       ];
     }
-    // Without a final, the top of the one table.
-    const [table] = computeTables(project.plan, project.groups);
+    // Without a final, the top of the table, but only if there is just one:
+    // with several groups and no final, no place is decided.
+    const all = computeTables(project.plan, project.groups);
+    const table = all.length === 1 ? all[0] : undefined;
     return [0, 1, 2].map((i) => {
       const s = table?.standings[i];
       return s ? team(s.team) : null;
