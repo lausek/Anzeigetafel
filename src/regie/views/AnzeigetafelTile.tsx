@@ -71,7 +71,9 @@ export function BoardSettings(props: { regie: Regie }) {
     <Columns template="minmax(0, 3fr) minmax(0, 2fr)" gap={20}>
       <BoardPreview
         state={
-          hasMatch() ? game().state() : demoState(game().state().look, game().clock().durationMs)
+          hasMatch()
+            ? game().state()
+            : demoState(game().state().look, game().clock().durationMs, props.regie.demoCrests())
         }
         now={props.regie.now()}
       />

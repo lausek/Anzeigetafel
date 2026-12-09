@@ -20,6 +20,7 @@ import { setSoundLibrary } from "./sounds";
 import { saveSession, type Session } from "./storage";
 import { createTeamActions } from "./teamActions";
 import { createTeamLooks } from "./teamLooks";
+import { createDemoCrests } from "./demoCrests";
 
 /** An Anzeigetafel counts as connected if it announced itself this recently. */
 const ANZEIGETAFEL_TIMEOUT_MS = 5000;
@@ -101,6 +102,8 @@ export function createRegie(saved: Session | null) {
     boardState,
     /** Each team's code and color. */
     looks,
+    /** The crests of the demo match the board shows before there is a plan. */
+    demoCrests: createDemoCrests(),
     /** The current time, ticking, for the clocks on the pages. */
     now,
     /** Whether the project could not be kept in the browser the last time it was tried. */
